@@ -45,7 +45,10 @@ public class EngineTest {
         r = say("Ravi Kumar", "back");         check(r.contains("📂"), "back to category list");
         r = say("Ravi Kumar", "back");         check(r.contains("Our products"), "back to menu");
         r = say("Ravi Kumar", "ullu");         check(r.toLowerCase().contains("owl"), "Hindi synonym search (ullu → owl)");
+        st.config.put("photoBaseUrl", "https://visionncraftt.com/ssv-photos");
+        e.hasPhoto = id -> id.equals("SSV192");
         r = say("Ravi Kumar", "1");            check(r.contains("💰") || r.contains("options"), "pick a result");
+        check(r.contains("📷 Photo: https://visionncraftt.com/ssv-photos/SSV192.jpg"), "photo link in product reply");
         if (r.contains("options")) { r = say("Ravi Kumar", "1"); }
         r = say("Ravi Kumar", "2");            check(r.contains("× 2") && r.contains("name"), "quantity starts order");
         r = say("Ravi Kumar", "Ravi Kumar");   check(r.contains("address"), "asks address");

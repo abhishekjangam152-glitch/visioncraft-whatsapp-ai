@@ -51,6 +51,7 @@ public class Store {
         def(pay, "accountName", ""); def(pay, "accountNumber", ""); def(pay, "ifsc", ""); def(pay, "note", "Please send the payment screenshot here after paying 🙏");
         def(c, "medicalMode", false);
         def(c, "ownerAlerts", true);
+        def(c, "photoBaseUrl", "");
     }
     private static void def(Map<String, Object> m, String k, Object v) { if (!m.containsKey(k) || m.get(k) == null) m.put(k, v); }
 

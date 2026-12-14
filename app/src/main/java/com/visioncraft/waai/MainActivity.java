@@ -52,6 +52,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final int PICK_CSV = 1, SAVE_FILE = 2, PICK_BACKUP = 3, PICK_PHOTO = 4, PICK_ZIP = 5, PICK_PDF = 6;
     private String pendingPhotoId;
+    private boolean pendingZip;
     private WebView web;
     private Core core;
     private String pendingExport, pendingExportName;
@@ -111,7 +112,7 @@ public class MainActivity extends Activity {
     String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "1.0"; } }
 
     // ---------- photos ----------
-    static String safe(String id) { return id.replaceAll("[^A-Za-z0-9_.-]", "_"); }
+    static String safe(String id) { return com.visioncraft.waai.engine.Engine.safeId(id); }
     File photoFile(String id) { return new File(PhotoProvider.dir(this), safe(id) + ".jpg"); }
     File cameraFile() { return new File(PhotoProvider.dir(this), "_camera.jpg"); }
 
@@ -207,6 +208,18 @@ public class MainActivity extends Activity {
                     try (InputStream in = getContentResolver().openInputStream(uri)) { text = Store.readAll(in); }
                     if (req == PICK_CSV) event("import", core.api.importProductsCsv(text));
                     else event("import", core.api.importBackup(text));
+                } else if (req == SAVE_FILE && pendingZip) {
+                    pendingZip = false; int n = 0;
+                    try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(getContentResolver().openOutputStream(uri, "wt"))) {
+                        File[] fs = PhotoProvider.dir(this).listFiles();
+                        if (fs != null) for (File f : fs) {
+                            if (!f.getName().endsWith(".jpg") || f.getName().startsWith("_")) continue;
+                            z.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                            try (InputStream in = new java.io.FileInputStream(f)) { z.write(readBytes(in)); }
+                            z.closeEntry(); n++;
+                        }
+                    }
+                    event("export", Json.stringify(one("name", "product-photos.zip (" + n + " photos)")));
                 } else if (req == SAVE_FILE && pendingExport != null) {
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) { out.write(pendingExport.getBytes(StandardCharsets.UTF_8)); }
                     event("export", Json.stringify(one("name", pendingExportName)));
@@ -248,6 +261,11 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void removePhoto(String id) { photoFile(id).delete(); }
+        /** All product photos in one ZIP (SSV001.jpg …) to upload to a website folder. */
+        @JavascriptInterface public void exportPhotosZip() {
+            pendingZip = true; pendingExportName = "product-photos.zip";
+            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "product-photos.zip"), SAVE_FILE));
+        }
         @JavascriptInterface public void importPdf() {
             runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), PICK_PDF));

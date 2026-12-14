@@ -30,6 +30,7 @@ public final class Core {
         ai = new Ai();
         en = new Engine(st, ai, this::alert);
         api = new Api(st, en, ai);
+        en.hasPhoto = id -> new java.io.File(PhotoProvider.dir(app), Engine.safeId(id) + ".jpg").exists();
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CH, "Orders & urgent chats", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("New orders, registrations and customers who need you");

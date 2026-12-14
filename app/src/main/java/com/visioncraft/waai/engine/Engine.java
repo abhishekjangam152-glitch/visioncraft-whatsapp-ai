@@ -15,6 +15,18 @@ public class Engine {
     private final Ai ai;
     private final Notifier nt;
     public Engine(Store st, Ai ai, Notifier nt) { this.st = st; this.cat = new Catalog(st); this.ai = ai; this.nt = nt == null ? (a, b) -> {} : nt; }
+    /** Tells the engine whether a product has a photo saved in the app (set by the Android app). */
+    public java.util.function.Predicate<String> hasPhoto = id -> false;
+    public static String safeId(String id) { return id.replaceAll("[^A-Za-z0-9_.-]", "_"); }
+    /** Web link of a product photo, or "" if there is none. */
+    public String photoLink(Map<String, Object> p) {
+        String img = Json.str(p, "image", "");
+        if (img.matches("(?i)https?://\\S+")) return img;
+        String base = Json.str(st.config, "photoBaseUrl", "").trim();
+        String id = Json.str(p, "id", "");
+        if (base.matches("(?i)https?://\\S+") && hasPhoto.test(id)) return (base.endsWith("/") ? base : base + "/") + safeId(id) + ".jpg";
+        return "";
+    }
 
     static final int F = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     static final Pattern GREET = Pattern.compile("^(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|namaskaar|ram ram|jai shree krishna|jai shri krishna|radhe radhe|good (morning|afternoon|evening)|hi there|hello there|start)[\\s!?.🙏😊]*$", F);
@@ -317,8 +329,8 @@ public class Engine {
         StringBuilder t = new StringBuilder("*").append(Json.str(p, "name", "")).append("*\n💰 *").append(money(Json.num(p, "price", 0))).append("*");
         String u = Json.str(p, "unit", ""); if (!u.isEmpty()) t.append("  ·  ").append(u);
         String d = Json.str(p, "description", ""); if (!d.isEmpty() && !d.equalsIgnoreCase(Json.str(p, "name", ""))) t.append("\n\n").append(cut(d, 350));
-        String img = Json.str(p, "image", "");
-        if (img.matches("(?i)https?://\\S+")) t.append("\n\n📷 Photo: ").append(img);
+        String img = photoLink(p);
+        if (!img.isEmpty()) t.append("\n\n📷 Photo: ").append(img);
         if (Json.bool(st.config, "ordersEnabled", true)) t.append("\n\n🛒 To order, reply with the *quantity* (e.g. *1*)");
         else t.append("\n\n📞 Message us to order this item.");
         t.append("\n↩️ *BACK* · 🏠 *MENU*");
