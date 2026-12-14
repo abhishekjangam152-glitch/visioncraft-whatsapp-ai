@@ -42,8 +42,15 @@ jobs:
           KS_PASS: ${{ secrets.KS_PASS }}
         run: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/visioncraft.jks
-          gradle --no-daemon assembleRelease
+          if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/visioncraft.jks
+          else
+            echo "No signing secret yet: using a temporary key (updates will need a reinstall)"
+            export KS_PASS=temporary-key
+            keytool -genkeypair -keystore app/visioncraft.jks -alias waai -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=VisionCraft, O=VisionCraft, C=IN"
+          fi
+          KS_PASS="${KS_PASS:-temporary-key}" gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk VisionCraft-AI.apk
           ls -la VisionCraft-AI.apk
 
