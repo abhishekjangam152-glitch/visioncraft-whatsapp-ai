@@ -167,6 +167,10 @@ function drawChats() {
     const c = J(call('getChat', openChat)) || {};
     return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="openChat=null;draw()">← Back</button><div class="grow"><b>${esc(openChat)}</b><div class="mut">${c.paused ? '⏸ Bot paused in this chat' : '🤖 Bot is replying'}</div></div>
       <button class="btn sm ${c.paused ? '' : 'am'}" onclick="call('setChatPaused',openChat,${!c.paused});draw()">${c.paused ? 'Resume bot' : 'Pause bot'}</button></div></div>
+      ${(c.viewing || []).length ? `<div class="card"><div class="row"><h2 class="grow" style="margin:0">👀 Customer is looking at</h2>${c.viewing.some(v => photoOf(v.id)) ? `<button class="btn sm" onclick='sendPhotos(${esc(JSON.stringify(c.viewing.map(v => v.id)))})'>📤 Send all photos</button>` : ''}</div>
+        ${c.viewing.map(v => `<div class="prod">${thumb(v.id, 44)}<div class="grow"><b>${esc(v.name)}</b><div class="mut">${money(v.price)}${v.unit ? ' · ' + esc(v.unit) : ''}</div></div>
+          ${photoOf(v.id) ? `<button class="btn sm ghost" onclick="sendPhoto('${esc(v.id)}')">📤 Send</button>` : `<button class="btn sm ghost" onclick="tab='catalog';openProd=${esc(JSON.stringify(v.id))};draw()">📷 Add</button>`}</div>`).join('')}
+        <div class="help">Opens WhatsApp with the photos and prices. Pick this customer's chat and send.</div></div>` : ''}
       <div class="bubbles" id="bubs">${(c.history || []).map(m => `<div class="bub ${m.r}">${wa(m.t)}<small>${when(m.at)}</small></div>`).join('')}</div>
       <div class="help" style="margin-top:8px">Want to reply yourself? Tap <b>Pause bot</b>, then reply from WhatsApp. The bot stays quiet in this chat for ${S.config?.pauseMinutes || 120} min.</div>`;
   }
@@ -218,6 +222,7 @@ function setStatus(id, s) {
   draw();
 }
 function sendPhoto(id) { const r = J(call('sendPhoto', id)) || {}; if (r.error) toast('❌ ' + r.error); }
+function sendPhotos(ids) { const r = J(call('sendPhotos', JSON.stringify(ids))) || {}; if (r.error) toast('❌ ' + r.error); }
 
 // ---------------- CATALOG
 let pq = '';
@@ -239,7 +244,8 @@ function drawCatalog() {
   <div class="card"><h2>🔎 Search test</h2><div class="row"><input type="text" id="stq" class="grow" placeholder="What a customer would type, e.g. ullu, tamba pyramid" onkeydown="if(event.key==='Enter')stest()"><button class="btn sm" onclick="stest()">Test</button></div><div id="stres" class="mut" style="margin-top:6px"></div></div>
   <div class="card"><input type="text" placeholder="Filter list…" value="${esc(pq)}" oninput="pq=this.value;clearTimeout(window._pf);window._pf=setTimeout(()=>{draw();const e=document.querySelector('[placeholder=\\'Filter list…\\']');e.focus();e.setSelectionRange(e.value.length,e.value.length)},350)">
     <div style="margin-top:8px">${shown.map(p => `<div class="prod" onclick="openProd=${esc(JSON.stringify(p.id))};draw();window.scrollTo(0,0)">${thumb(p.id)}<div class="grow"><b>${esc(p.name)}</b><div class="mut">${esc(p.id)} · ${esc(p.category || 'Other')}${p.unit ? ' · ' + esc(p.unit) : ''}</div></div>
-      <div style="text-align:right"><b>${money(p.price)}</b><div><span class="pill ${p.available === false ? 'red' : 'ok'}">${p.available === false ? 'Out of stock' : 'In stock'}</span></div></div></div>`).join('') || '<div class="empty">No products. Import your price list CSV.</div>'}
+      <div style="text-align:right"><b>${money(p.price)}</b><div><span class="pill ${p.available === false ? 'red' : 'ok'}">${p.available === false ? 'Out of stock' : 'In stock'}</span></div>
+      ${photoOf(p.id) ? `<button class="btn sm ghost" style="margin-top:4px" onclick="event.stopPropagation();sendPhoto('${esc(p.id)}')">📤</button>` : ''}</div></div>`).join('') || '<div class="empty">No products. Import your price list CSV.</div>'}
     ${ps.length > shown.length && !q ? `<div class="mut" style="text-align:center;padding:8px">Showing 80 of ${ps.length}. Use the filter to find more.</div>` : ''}</div>`;
 }
 function drawProduct(ps) {

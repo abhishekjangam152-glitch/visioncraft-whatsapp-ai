@@ -49,6 +49,10 @@ public class Api {
         Map<String, Object> c = st.chat(key);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("history", Json.list(c, "history")); m.put("paused", Json.num(c, "pausedUntil", 0) > System.currentTimeMillis());
+        List<Object> vw = new ArrayList<>();
+        for (String id : en.viewing(c)) { Map<String, Object> p = en.cat.byId(id); if (p == null) continue;
+            Map<String, Object> x = new LinkedHashMap<>(); x.put("id", id); x.put("name", Json.str(p, "name", "")); x.put("price", Json.num(p, "price", 0)); x.put("unit", Json.str(p, "unit", "")); vw.add(x); }
+        m.put("viewing", vw);
         return Json.stringify(m);
     }
     public synchronized void setChatPaused(String key, boolean paused) {

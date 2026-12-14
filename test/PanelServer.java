@@ -20,7 +20,7 @@ public class PanelServer {
         st.config.put("businessName", "Shubh Sanket Vastu"); st.config.put("aiKey", "x");
         Json.map(st.config, "payment").put("enabled", true); Json.map(st.config, "payment").put("upiId", "ssv@okicici");
         for (String m : new String[]{"hi", "ullu", "1", "2", "Ravi Kumar", "Flat 12, Shanti Nagar, Kalyan 421301", "yes"}) en.handle("Ravi Kumar", m);
-        en.handle("Sneha Joshi", "do you deliver to thane?"); en.handle("+91 98200 11223", "menu");
+        en.handle("Sneha Joshi", "do you deliver to thane?"); en.handle("Sneha Joshi", "menu"); en.handle("Sneha Joshi", "1"); en.handle("+91 98200 11223", "menu");
         HttpServer s = HttpServer.create(new InetSocketAddress(8765), 0);
         s.createContext("/", ex -> {
             String p = ex.getRequestURI().getPath(); byte[] out; String type = "text/html; charset=utf-8";
@@ -62,9 +62,10 @@ public class PanelServer {
             case "resetTest": api.resetTest(); return "ok";
             case "exportCsv": return "EV:export:{\"name\":\"" + s(a,0) + ".csv\"}";
             case "importPdf": return "EV:pdf:{\"results\":[{\"file\":\"SSV_Price_List.pdf\",\"rows\":755,\"added\":855,\"updated\":0,\"skipped\":5,\"photos\":812},{\"file\":\"New_Arrivals.pdf\",\"rows\":40,\"added\":12,\"updated\":3,\"skipped\":25,\"photos\":0},{\"file\":\"scan.pdf\",\"error\":\"Encrypted PDF\"}],\"photos\":812}";
-            case "getPhotos": return "{\"SSV192\":\"https://placehold.co/300x300/0b5d4e/fbbf24/png?text=Owl\"}";
+            case "getPhotos": return "{\"SSV001\":\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%230b5d4e'/%3E%3C/svg%3E\",\"SSV002\":\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%23fbbf24'/%3E%3C/svg%3E\"}";
             case "saveProduct": return api.saveProduct(s(a,0));
             case "deleteProduct": api.deleteProduct(s(a,0)); return "ok";
+            case "sendPhotos": System.out.println("SHARE PHOTOS " + s(a,0)); return "{\"ok\":true}";
             case "sendPhoto": System.out.println("SHARE PHOTO " + s(a,0)); return "{\"ok\":true}";
             default: return "ok";
         }

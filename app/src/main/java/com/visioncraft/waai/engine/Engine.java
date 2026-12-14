@@ -279,6 +279,20 @@ public class Engine {
         if (!Json.str(v, "back", "none").equals("none")) t.append("\n↩️ *BACK* · 🏠 *MENU*");
         return t.toString();
     }
+    /** Product codes on the customer's screen right now (the list page, the options, or the one product). */
+    public List<String> viewing(Map<String, Object> c) {
+        List<String> out = new ArrayList<>();
+        Object vo = c.get("view"); if (!(vo instanceof Map)) return out;
+        Map<String, Object> v = (Map<String, Object>) vo; String type = Json.str(v, "type", "");
+        if (type.equals("item")) { out.add(Json.str(v, "id", "")); return out; }
+        if (!type.equals("list") && !type.equals("sizes")) return out;
+        List<Object> keys = Json.list(v, "keys"); int ps = pageSize(), page = (int) Json.num(v, "page", 0);
+        for (int i = page * ps; i < Math.min(keys.size(), (page + 1) * ps); i++) {
+            String k = (String) keys.get(i);
+            if (type.equals("sizes")) out.add(k); else for (Map<String, Object> p : cat.group(k)) out.add(Json.str(p, "id", ""));
+        }
+        return out;
+    }
     boolean sameNames(List<Object> ids) {
         String first = null;
         for (Object id : ids) { Map<String, Object> p = cat.byId((String) id); String n = p == null ? "" : Json.str(p, "name", "").trim().toLowerCase(Locale.ROOT); if (first == null) first = n; else if (!first.equals(n)) return false; }

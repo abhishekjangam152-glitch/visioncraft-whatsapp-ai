@@ -283,12 +283,39 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, PhotoProvider.uri(f.getName()))
                     .putExtra(Intent.EXTRA_TEXT, cap).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(ClipData.newRawUri("photo", PhotoProvider.uri(f.getName())));
                 String pkg = installed("com.whatsapp.w4b") ? "com.whatsapp.w4b" : installed("com.whatsapp") ? "com.whatsapp" : null;
                 if (pkg != null) i.setPackage(pkg);
                 try { startActivity(pkg != null ? i : Intent.createChooser(i, "Send photo")); } catch (Exception e) { startActivity(Intent.createChooser(i.setPackage(null), "Send photo")); }
             });
             return "{\"ok\":true}";
         }
+        /** Several product photos at once: WhatsApp opens once, pick the customer, send all. */
+        @JavascriptInterface public String sendPhotos(String idsJson) {
+            ArrayList<Uri> uris = new ArrayList<>(); StringBuilder cap = new StringBuilder();
+            String cur = Json.str(core.st.config, "currency", "₹");
+            for (Object o : Json.arr(idsJson)) {
+                String id = String.valueOf(o); File f = photoFile(id);
+                if (!f.exists() || uris.size() >= 30) continue;
+                uris.add(PhotoProvider.uri(f.getName()));
+                Map<String, Object> p = core.en.cat.byId(id);
+                if (p != null) cap.append(uris.size()).append(". ").append(Json.str(p, "name", "")).append(" — ").append(cur).append(String.format(Locale.ENGLISH, "%,.0f", Json.num(p, "price", 0)))
+                    .append(Json.str(p, "unit", "").isEmpty() ? "" : " (" + Json.str(p, "unit", "") + ")").append("\n");
+            }
+            if (uris.isEmpty()) return "{\"error\":\"None of these products has a photo yet\"}";
+            if (uris.size() == 1) return sendPhoto(Json.arr(idsJson).isEmpty() ? "" : firstWithPhoto(idsJson));
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                    .putExtra(Intent.EXTRA_TEXT, cap.toString().trim()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                ClipData clip = ClipData.newRawUri("photos", uris.get(0)); for (int k = 1; k < uris.size(); k++) clip.addItem(new ClipData.Item(uris.get(k)));
+                i.setClipData(clip);
+                String pkg = installed("com.whatsapp.w4b") ? "com.whatsapp.w4b" : installed("com.whatsapp") ? "com.whatsapp" : null;
+                if (pkg != null) i.setPackage(pkg);
+                try { startActivity(pkg != null ? i : Intent.createChooser(i, "Send photos")); } catch (Exception e) { startActivity(Intent.createChooser(i.setPackage(null), "Send photos")); }
+            });
+            return "{\"ok\":true,\"count\":" + uris.size() + "}";
+        }
+        String firstWithPhoto(String idsJson) { for (Object o : Json.arr(idsJson)) if (photoFile(String.valueOf(o)).exists()) return String.valueOf(o); return ""; }
         @JavascriptInterface public String saveProduct(String j) {
             String r = api.saveProduct(j);
             Map<String, Object> np = Json.obj(j); String oldId = Json.str(np, "oldId", ""), id = Json.str(np, "id", "");

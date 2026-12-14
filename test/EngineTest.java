@@ -39,6 +39,7 @@ public class EngineTest {
         r = say("Ravi Kumar", "hi");           check(r.contains("Namaste Ravi") && r.contains("MENU"), "welcome with name");
         r = say("Ravi Kumar", "menu");         check(r.contains("1.*") && r.contains("Remedies"), "category menu");
         r = say("Ravi Kumar", "1");            check(r.contains("📂") && r.contains("Aluminium Moon Helix — from *₹90*"), "category list, same-name items grouped");
+        check(e.viewing(st.chat("Ravi Kumar")).contains("SSV001") && e.viewing(st.chat("Ravi Kumar")).size() >= 10, "app knows which products the customer sees");
         r = say("Ravi Kumar", "more");         check(r.contains("page 2"), "next page");
         r = say("Ravi Kumar", "back");         r = say("Ravi Kumar", "1");
         r = say("Ravi Kumar", "1");            check(r.contains("choose an option") && r.contains("*1.* 3\" · 1 Pc — *₹90*"), "options list shows sizes");
