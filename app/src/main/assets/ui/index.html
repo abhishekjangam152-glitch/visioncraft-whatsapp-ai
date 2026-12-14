@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WhatsApp AI</title>
+<style>
+:root{--g:#0b5d4e;--g2:#0f766e;--gd:#063f35;--am:#f59e0b;--am2:#fbbf24;--bg:#f3f6f5;--card:#fff;--tx:#10241f;--mut:#5b6f6a;--ln:#dfe7e4;--red:#dc2626;--ok:#16a34a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:14px 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header .logo{width:36px;height:36px;border-radius:10px;background:var(--am2);color:var(--gd);display:grid;place-items:center;font-weight:800;font-size:18px}
+header h1{font-size:17px;margin:0;line-height:1.2}
+header small{display:block;font-size:12px;opacity:.8;font-weight:400}
+header .sw{margin-left:auto}
+main{padding:14px 14px 96px;max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--ln);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:8px 0 9px;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:20px;font-weight:400;line-height:1.1}
+nav button.on{color:var(--g);font-weight:700}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:10px}
+.row>.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:13px}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;background:var(--g);color:#fff}
+.btn.am{background:var(--am2);color:#3b2a00}.btn.ghost{background:#e9f2ef;color:var(--g)}.btn.red{background:#fee2e2;color:var(--red)}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:10px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f6faf9;border:1px solid var(--ln);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--g)}
+.stat span{font-size:12px;color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}
+.chk:first-of-type{border-top:0}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;flex:none;background:#fee2e2;color:var(--red)}
+.dot.ok{background:#dcfce7;color:var(--ok)}
+label.f{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=number],input[type=password],input[type=date],textarea,select{width:100%;border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;background:#fff;color:var(--tx)}
+textarea{min-height:90px;resize:vertical}
+.help{font-size:12px;color:var(--mut);margin-top:3px}
+.toggle{position:relative;width:50px;height:28px;flex:none}
+.toggle input{opacity:0;width:0;height:0}
+.toggle span{position:absolute;inset:0;background:#cbd5d1;border-radius:20px;transition:.2s}
+.toggle span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle input:checked+span{background:var(--ok)}
+.toggle input:checked+span:before{transform:translateX(22px)}
+header .toggle input:checked+span{background:var(--am2)}
+.list .item{display:flex;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid var(--ln)}
+.list .item:first-child{border-top:0}
+.av{width:40px;height:40px;border-radius:50%;background:#d7ebe6;color:var(--g);display:grid;place-items:center;font-weight:800;flex:none}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:#e9f2ef;color:var(--g)}
+.pill.am{background:#fef3c7;color:#92400e}.pill.red{background:#fee2e2;color:var(--red)}.pill.ok{background:#dcfce7;color:#166534}.pill.gr{background:#eef2f1;color:var(--mut)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bubbles{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;padding:4px;background:#ece5dd;border-radius:12px}
+.bub{max-width:85%;padding:7px 10px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word;font-size:14px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.bub.u{background:#fff;align-self:flex-start}.bub.a{background:#d9fdd3;align-self:flex-end}
+.bub small{display:block;font-size:10px;color:var(--mut);text-align:right;margin-top:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.empty{text-align:center;color:var(--mut);padding:24px 8px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#10241f;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:.25s;pointer-events:none;max-width:90%}
+.toast.on{opacity:1}
+.savebar{position:sticky;bottom:72px;margin-top:10px}
+.prod{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
+.prod:first-child{border-top:0}
+.hide{display:none!important}
+details summary{cursor:pointer;font-weight:700;padding:4px 0}
+.k{font-family:ui-monospace,monospace;font-size:12px;background:#f1f5f4;border-radius:6px;padding:1px 5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AI</div>
+  <div><h1 id="hname">WhatsApp AI</h1><small id="hsub">Auto-reply assistant</small></div>
+  <label class="toggle sw" title="Bot on/off"><input type="checkbox" id="botOn" onchange="setBot(this.checked)"><span></span></label>
+</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const B = window.Android;                 // native bridge
+const J = s => { try { return JSON.parse(s) } catch (e) { return null } };
+const call = (m, ...a) => { try { return B[m](...a) } catch (e) { console.error(m, e); return null } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wa = s => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>');
+const $ = id => document.getElementById(id);
+let S = {}, tab = 'home', openChat = null, openOrder = null, campEdit = null;
+const money = v => (S.config?.currency || '₹') + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+const when = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); }
+
+// native → page events
+window.onNative = (ev, data) => {
+  const d = typeof data === 'string' ? (J(data) ?? data) : data;
+  if (ev === 'import') { toast(d.error ? '❌ ' + d.error : `✅ Imported ${d.count} products`); refresh(); }
+  else if (ev === 'export') toast(d.error ? '❌ ' + d.error : '✅ Saved ' + d.name);
+  else if (ev === 'test') { testLog.push({ r: 'a', t: d.reply ?? '(no reply — bot stays silent here)' }); drawTest(); }
+  else if (ev === 'models') { const sel = $('models'); if (d.error) { toast('❌ ' + d.error); return; } sel.innerHTML = '<option value="">— pick a model —</option>' + d.models.map(m => `<option>${esc(m)}</option>`).join(''); sel.classList.remove('hide'); toast(`Found ${d.models.length} models`); }
+  else if (ev === 'aitest') toast(d.error ? '❌ ' + d.error : '✅ AI works: ' + d.reply.slice(0, 80));
+  else if (ev === 'refresh') refresh();
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+const TABS = [['home', '🏠', 'Home'], ['chats', '💬', 'Chats'], ['orders', '🧾', 'Orders'], ['catalog', '🛍️', 'Products'], ['camps', '🏥', 'Camps'], ['settings', '⚙️', 'Settings']];
+function drawNav() {
+  $('nav').innerHTML = TABS.filter(t => t[0] !== 'camps' || S.config?.medicalMode).map(t =>
+    `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
+}
+function go(t) { tab = t; openChat = null; openOrder = null; campEdit = null; draw(); window.scrollTo(0, 0); }
+function refresh() { S = J(call('getState')) || S; $('botOn').checked = !!S.config?.botEnabled; $('hname').textContent = S.config?.businessName || 'WhatsApp AI'; $('hsub').textContent = S.config?.botEnabled ? (S.perm?.listener ? '🟢 Replying on WhatsApp' : '⚠️ Needs notification access') : '⏸ Bot is OFF'; drawNav(); if (!['settings'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) draw(); }
+function setBot(on) { call('setBotEnabled', on); toast(on ? '✅ Bot is ON' : '⏸ Bot paused for everyone'); refresh(); }
+function draw() { const f = { home: drawHome, chats: drawChats, orders: drawOrders, catalog: drawCatalog, camps: drawCamps, settings: drawSettings }[tab]; $('main').innerHTML = f(); if (tab === 'home') drawTest(); if (tab === 'chats' && openChat) { const b = $('bubs'); if (b) b.scrollTop = b.scrollHeight; } }
+
+// ---------------- HOME
+let testLog = [];
+function drawHome() {
+  const p = S.perm || {}, c = S.config || {}, st = S.stats || {};
+  const steps = [
+    [p.listener, 'Allow notification access', 'Lets the app read & reply to WhatsApp messages. <b>Switch greyed out?</b> Tap <b>App info</b> → ⋮ (top right) → <b>Allow restricted settings</b>, then try again.', `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" onclick="call('openNotificationAccess')">Allow</button><button class="btn sm ghost" onclick="call('openAppInfo')">App info</button></div>`],
+    [p.battery, 'Turn off battery restrictions', 'So Android never stops the bot in the background.', `<button class="btn sm ghost" onclick="call('openBatterySettings')">Fix</button>`],
+    [p.alerts, 'Allow alerts', 'Get a phone notification for new orders & urgent chats.', `<button class="btn sm ghost" onclick="call('askAlertPermission')">Allow</button>`],
+    [c.businessName && c.businessName !== 'My Business', 'Add your business details', 'Name, timings, address, delivery.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
+    [S.aiReady, 'Connect free AI', 'Paste a free Gemini or Groq key to answer questions.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
+    [st.products > 0, 'Add products', 'Import your price list (CSV / Excel → CSV).', `<button class="btn sm ghost" onclick="go('catalog')">Open</button>`],
+  ];
+  const done = steps.filter(s => s[0]).length;
+  return `
+  <div class="card"><div class="stats">
+    <div class="stat"><b>${st.chatsToday ?? 0}</b><span>Chats today</span></div>
+    <div class="stat"><b>${st.ordersToday ?? 0}</b><span>Orders today</span></div>
+    <div class="stat"><b>${st.pendingPay ?? 0}</b><span>Payment pending</span></div></div></div>
+  <div class="card"><h2>✅ Setup <span class="pill ${done === steps.length ? 'ok' : 'am'}">${done}/${steps.length}</span></h2>
+    ${steps.map(s => `<div class="chk"><div class="dot ${s[0] ? 'ok' : ''}">${s[0] ? '✓' : '!'}</div><div class="grow"><b>${s[1]}</b><div class="mut">${s[2]}</div></div>${s[0] ? '' : s[3]}</div>`).join('')}
+  </div>
+  <div class="card"><h2>🧪 Test the bot</h2><div class="mut" style="margin-bottom:8px">Type like a customer. Nothing is sent on WhatsApp.</div>
+    <div class="bubbles" id="testb" style="min-height:120px"></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="testin" class="grow" placeholder="Try: hi, menu, ullu, status…" onkeydown="if(event.key==='Enter')sendTest()"><button class="btn" onclick="sendTest()">Send</button></div>
+    <div class="seg">${['hi', 'menu', 'register', 'status'].map(x => `<button class="btn sm ghost" onclick="sendTest('${x}')">${x}</button>`).join('')}<button class="btn sm ghost" onclick="testLog=[];call('resetTest');drawTest()">Clear</button></div>
+  </div>
+  <div class="card"><h2>📜 Activity</h2>${(S.log || []).slice(-12).reverse().map(l => `<div class="mut ell" style="padding:3px 0">${esc(l)}</div>`).join('') || '<div class="empty">No activity yet</div>'}</div>
+  <div class="mut" style="text-align:center;padding:8px">VisionCraft WhatsApp AI · v${esc(S.version || '1.0')}</div>`;
+}
+function sendTest(t) { const i = $('testin'); t = t || i.value.trim(); if (!t) return; i.value = ''; testLog.push({ r: 'u', t }); testLog.push({ r: 'a', t: '…' }); drawTest(); call('testMessage', t); }
+function drawTest() {
+  const b = $('testb'); if (!b) return;
+  if (testLog.length && testLog[testLog.length - 1].t !== '…') testLog = testLog.filter(x => x.t !== '…');
+  b.innerHTML = testLog.map(m => `<div class="bub ${m.r}">${wa(m.t)}</div>`).join('') || '<div class="empty">Say hi 👋</div>';
+  b.scrollTop = b.scrollHeight;
+}
+
+// ---------------- CHATS
+function drawChats() {
+  if (openChat) {
+    const c = J(call('getChat', openChat)) || {};
+    return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="openChat=null;draw()">← Back</button><div class="grow"><b>${esc(openChat)}</b><div class="mut">${c.paused ? '⏸ Bot paused in this chat' : '🤖 Bot is replying'}</div></div>
+      <button class="btn sm ${c.paused ? '' : 'am'}" onclick="call('setChatPaused',openChat,${!c.paused});draw()">${c.paused ? 'Resume bot' : 'Pause bot'}</button></div></div>
+      <div class="bubbles" id="bubs">${(c.history || []).map(m => `<div class="bub ${m.r}">${wa(m.t)}<small>${when(m.at)}</small></div>`).join('')}</div>
+      <div class="help" style="margin-top:8px">Want to reply yourself? Tap <b>Pause bot</b>, then reply from WhatsApp. The bot stays quiet in this chat for ${S.config?.pauseMinutes || 120} min.</div>`;
+  }
+  const list = J(call('getChats')) || [];
+  return `<div class="card list">${list.map(c => `<div class="item" onclick="openChat=${esc(JSON.stringify(c.key))};draw()">
+      <div class="av">${esc((c.key || '?').trim()[0] || '?').toUpperCase()}</div>
+      <div class="grow"><div class="row"><b class="grow ell">${esc(c.key)}</b><span class="mut">${ago(c.lastAt)}</span></div>
+      <div class="row"><span class="grow mut ell">${esc(c.lastText || '')}</span>${c.paused ? '<span class="pill am">paused</span>' : ''}</div></div></div>`).join('') || '<div class="empty">No chats yet. When customers message on WhatsApp, they show here.</div>'}</div>`;
+}
+
+// ---------------- ORDERS
+const STATUSES = ['Confirmed', 'Packed', 'Out for delivery', 'Delivered', 'Cancelled'];
+const stPill = s => `<span class="pill ${s === 'Delivered' ? 'ok' : s === 'Cancelled' ? 'red' : s === 'Placed' ? 'am' : ''}">${esc(s)}</span>`;
+function drawOrders() {
+  const os = (J(call('getOrders')) || []).slice().reverse();
+  if (openOrder) {
+    const o = os.find(x => x.id === openOrder); if (!o) { openOrder = null; return drawOrders(); }
+    const pay = o.payment;
+    return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="openOrder=null;draw()">← Back</button><div class="grow"><b>#${esc(o.id)}</b> ${stPill(o.status)}</div><b>${money(o.total)}</b></div></div>
+    <div class="card"><h2>👤 ${esc(o.customer)}</h2><div class="mut">WhatsApp: ${esc(o.chat)}</div><div style="margin-top:6px">📍 ${esc(o.address)}</div>
+      <div style="margin-top:10px">${(o.items || []).map(i => `<div class="row"><span class="grow">${esc(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div><div class="mut">${esc(i.unit || '')} · ${esc(i.id)}</div>`).join('')}</div></div>
+    <div class="card"><h2>📦 Update status</h2>
+      <label class="row" style="gap:8px;margin-bottom:6px"><input type="checkbox" id="notify" checked> Send the update to the customer on WhatsApp</label>
+      <div class="seg">${STATUSES.map(s => `<button class="btn sm ${s === 'Cancelled' ? 'red' : 'ghost'}" onclick="setStatus('${esc(o.id)}','${s}')">${s}</button>`).join('')}</div>
+      ${(o.timeline || []).map(e => `<div class="mut">✅ ${esc(e.s)} — ${when(e.at)}</div>`).join('')}</div>
+    ${pay ? `<div class="card"><h2>💳 Payment <span class="pill ${pay.status === 'Paid' ? 'ok' : 'am'}">${esc(pay.status)}</span></h2>
+      <div class="seg"><button class="btn sm" onclick="call('setPayment','${esc(o.id)}','Paid');draw()">Mark as Paid</button><button class="btn sm ghost" onclick="call('setPayment','${esc(o.id)}','Pending');draw()">Mark Pending</button></div>
+      <div class="help">When the customer sends a screenshot, check your bank/UPI app, then tap Mark as Paid.</div></div>` : ''}`;
+  }
+  return `<div class="row" style="margin-bottom:10px"><b class="grow">${os.length} orders</b><button class="btn sm ghost" onclick="call('exportCsv','orders')">⬇ Export CSV</button></div>
+  <div class="card list">${os.map(o => `<div class="item" onclick="openOrder='${esc(o.id)}';draw()">
+    <div class="grow"><div class="row"><b class="grow">#${esc(o.id)} · ${esc(o.customer)}</b><b>${money(o.total)}</b></div>
+    <div class="row" style="gap:6px"><span class="grow mut ell">${esc((o.items || []).map(i => i.name + ' ×' + i.qty).join(', '))}</span>${stPill(o.status)}${o.payment ? `<span class="pill ${o.payment.status === 'Paid' ? 'ok' : 'gr'}">${o.payment.status === 'Paid' ? 'Paid' : 'Unpaid'}</span>` : ''}</div>
+    <div class="mut">${when(o.at)}</div></div></div>`).join('') || '<div class="empty">No orders yet</div>'}</div>`;
+}
+function setStatus(id, s) {
+  const r = J(call('setOrderStatus', id, s, $('notify').checked)) || {};
+  toast(r.sent ? `✅ ${s} — customer informed` : r.copied ? `✅ ${s}. Message copied — paste it in WhatsApp` : `✅ Marked ${s}`);
+  draw();
+}
+
+// ---------------- CATALOG
+let pq = '';
+function drawCatalog() {
+  const ps = J(call('getProducts')) || [];
+  const q = pq.toLowerCase();
+  const shown = (q ? ps.filter(p => (p.name + ' ' + p.category + ' ' + p.id + ' ' + (p.keywords || '')).toLowerCase().includes(q)) : ps).slice(0, 80);
+  const cats = new Set(ps.map(p => p.category || 'Other'));
+  return `<div class="card"><h2>🛍️ ${ps.length} products · ${cats.size} categories</h2>
+    <div class="seg"><button class="btn sm" onclick="call('importProducts')">⬆ Import CSV</button><button class="btn sm ghost" onclick="call('exportCsv','template')">Template</button><button class="btn sm ghost" onclick="call('exportCsv','products')">⬇ Export</button>
+    <button class="btn sm ghost" onclick="toast('Filled keywords for '+call('autoKeywords')+' products');draw()">✨ Auto keywords</button>${ps.length ? `<button class="btn sm red" onclick="if(confirm('Delete all ${ps.length} products?')){call('clearProducts');draw()}">Delete all</button>` : ''}</div>
+    <div class="help">CSV columns: <span class="k">Code, Name, Price, Unit, Category, Keywords, Description, In stock</span>. Importing replaces the whole list. Same file as the PC version.</div></div>
+  <div class="card"><h2>🔎 Search test</h2><div class="row"><input type="text" id="stq" class="grow" placeholder="What a customer would type, e.g. ullu, tamba pyramid" onkeydown="if(event.key==='Enter')stest()"><button class="btn sm" onclick="stest()">Test</button></div><div id="stres" class="mut" style="margin-top:6px"></div></div>
+  <div class="card"><input type="text" placeholder="Filter list…" value="${esc(pq)}" oninput="pq=this.value;clearTimeout(window._pf);window._pf=setTimeout(()=>{draw();const e=document.querySelector('[placeholder=\\'Filter list…\\']');e.focus();e.setSelectionRange(e.value.length,e.value.length)},350)">
+    <div style="margin-top:8px">${shown.map(p => `<div class="prod"><div class="grow"><b>${esc(p.name)}</b><div class="mut">${esc(p.id)} · ${esc(p.category || 'Other')}${p.unit ? ' · ' + esc(p.unit) : ''}</div></div>
+      <div style="text-align:right"><b>${money(p.price)}</b><div><span class="pill ${p.available === false ? 'red' : 'ok'}" onclick="call('toggleProduct','${esc(p.id)}');draw()">${p.available === false ? 'Out of stock' : 'In stock'}</span></div></div></div>`).join('') || '<div class="empty">No products. Import your price list CSV.</div>'}
+    ${ps.length > shown.length && !q ? `<div class="mut" style="text-align:center;padding:8px">Showing 80 of ${ps.length}. Use the filter to find more.</div>` : ''}</div>`;
+}
+function stest() { const r = J(call('searchTest', $('stq').value)) || []; $('stres').innerHTML = r.length ? r.slice(0, 8).map(p => `• ${esc(p.name)} — ${money(p.price)}`).join('<br>') + (r.length > 8 ? `<br>…and ${r.length - 8} more` : '') : 'No match. Add this word to the product\'s Keywords.'; }
+
+// ---------------- CAMPS
+function drawCamps() {
+  const h = J(call('getHealth')) || { camps: [], regs: [] };
+  if (campEdit) {
+    const c = campEdit === 'new' ? { prefix: 'CMP', active: true } : h.camps.find(x => x.id === campEdit) || {};
+    const f = (k, l, t = 'text', ph = '') => `<label class="f">${l}</label><input type="${t}" id="c_${k}" value="${esc(c[k] ?? '')}" placeholder="${ph}">`;
+    return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="campEdit=null;draw()">← Back</button><b class="grow">${campEdit === 'new' ? 'New camp' : 'Edit camp'}</b></div>
+      ${f('name', 'Camp name', 'text', 'Free Eye Check-up Camp')}${f('date', 'Date', 'date')}${f('time', 'Time', 'text', '9 am – 2 pm')}${f('venue', 'Venue')}${f('map', 'Google Maps link')}
+      ${f('services', 'Services', 'text', 'Eye check-up, BP, sugar test')}${f('fee', 'Fee (leave empty = Free)')}${f('capacity', 'Total seats (0 = no limit)', 'number')}${f('prefix', 'Token prefix', 'text', 'EYE')}${f('bring', 'Patients should bring')}
+      <label class="row" style="margin-top:10px;gap:8px"><input type="checkbox" id="c_active" ${c.active !== false ? 'checked' : ''}> Open for registration</label>
+      <div class="seg" style="margin-top:12px"><button class="btn" onclick="saveCamp('${esc(c.id || '')}')">Save camp</button>${c.id ? `<button class="btn red" onclick="if(confirm('Delete this camp?')){call('deleteCamp','${esc(c.id)}');campEdit=null;draw()}">Delete</button>` : ''}</div></div>`;
+  }
+  return `<div class="row" style="margin-bottom:10px"><b class="grow">Health camps</b><button class="btn sm" onclick="campEdit='new';draw()">+ New camp</button></div>
+  ${h.camps.map(c => { const rs = h.regs.filter(r => r.campId === c.id); return `<div class="card"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="mut">📅 ${esc(c.date)} ${esc(c.time || '')} · ${rs.filter(r => r.status !== 'Cancelled').length}${c.capacity ? '/' + c.capacity : ''} registered</div></div><button class="btn sm ghost" onclick="campEdit='${esc(c.id)}';draw()">Edit</button></div>
+    <details style="margin-top:8px"><summary>Registrations (${rs.length})</summary>${rs.map(r => `<div class="prod"><div class="grow"><b>${esc(r.token)}</b> · ${esc(r.name)}, ${esc(r.age)}, ${esc(r.gender)}<div class="mut">${esc(r.area)} · ${esc(r.concern)} · ${esc(r.chat)}</div></div>
+      <select style="width:auto" onchange="call('setRegStatus','${esc(r.token)}','${esc(c.id)}',this.value);draw()">${['Registered', 'Attended', 'No-show', 'Cancelled'].map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>`).join('') || '<div class="mut">None yet</div>'}</details></div>`; }).join('') || '<div class="card empty">No camps yet. Create one, then customers type <b>REGISTER</b> on WhatsApp.</div>'}
+  ${h.regs.length ? `<button class="btn ghost wide" onclick="call('exportCsv','regs')">⬇ Export all registrations (CSV)</button>` : ''}`;
+}
+function saveCamp(id) {
+  const g = k => $('c_' + k).value.trim();
+  if (!g('name') || !g('date')) { toast('Please enter the camp name and date'); return; }
+  const c = { id: id || 'c' + Date.now(), name: g('name'), date: g('date'), time: g('time'), venue: g('venue'), map: g('map'), services: g('services'), fee: g('fee'), capacity: Number(g('capacity') || 0), prefix: (g('prefix') || 'CMP').toUpperCase(), bring: g('bring'), active: $('c_active').checked };
+  call('saveCamp', JSON.stringify(c)); campEdit = null; toast('✅ Camp saved'); draw();
+}
+
+// ---------------- SETTINGS
+function drawSettings() {
+  const c = S.config || {}, p = c.payment || {};
+  const t = (k, l, help = '', ph = '') => `<label class="f">${l}</label><input type="text" data-k="${k}" value="${esc(get(c, k))}" placeholder="${esc(ph)}">${help ? `<div class="help">${help}</div>` : ''}`;
+  const ta = (k, l, help = '') => `<label class="f">${l}</label><textarea data-k="${k}">${esc(get(c, k))}</textarea>${help ? `<div class="help">${help}</div>` : ''}`;
+  const sw = (k, l, help = '') => `<div class="chk"><div class="grow"><b>${l}</b>${help ? `<div class="mut">${help}</div>` : ''}</div><label class="toggle"><input type="checkbox" data-k="${k}" ${get(c, k) ? 'checked' : ''}><span></span></label></div>`;
+  return `<div class="card"><h2>🏪 Business</h2>
+    ${t('businessName', 'Business name')}
+    ${ta('businessInfo', 'About the business (the AI answers only from this)', 'Write timings, address, delivery areas & charges, return policy, contact number, services. The more you write, the better the answers.')}
+    ${ta('welcomeMessage', 'Welcome message (sent when someone says hi)', 'You can use {name}, {business} and {example}.')}
+    ${t('deliveryNote', 'Delivery note shown with orders', '', 'Free delivery above ₹999 in Kalyan')}
+    ${t('currency', 'Currency symbol')}</div>
+  <div class="card"><h2>🤖 AI answers</h2>
+    <label class="f">AI service</label><select data-k="aiProvider" onchange="document.querySelectorAll('.prov').forEach(e=>e.classList.toggle('hide',!e.classList.contains('p-'+this.value)))">
+      ${[['gemini', 'Google Gemini (free key)'], ['groq', 'Groq (free key)'], ['openai', 'OpenAI-compatible / PC Ollama'], ['none', 'No AI (menu & orders only)']].map(o => `<option value="${o[0]}" ${c.aiProvider === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+    <div class="prov p-gemini ${c.aiProvider === 'gemini' ? '' : 'hide'} help">Get a free key: open <b>aistudio.google.com</b> → <b>Get API key</b> → Create. Copy and paste it below.</div>
+    <div class="prov p-groq ${c.aiProvider === 'groq' ? '' : 'hide'} help">Get a free key: open <b>console.groq.com</b> → <b>API Keys</b> → Create. Copy and paste it below.</div>
+    <div class="prov p-openai ${c.aiProvider === 'openai' ? '' : 'hide'}">${t('aiBaseUrl', 'Server URL', 'PC Ollama on the same Wi-Fi: <span class="k">http://192.168.1.5:11434/v1</span> (use your PC\'s IP). OpenRouter: <span class="k">https://openrouter.ai/api/v1</span>')}</div>
+    <div class="prov p-gemini p-groq p-openai ${c.aiProvider === 'none' ? 'hide' : ''}">
+      <label class="f">API key</label><input type="password" data-k="aiKey" value="${esc(c.aiKey || '')}" placeholder="Paste your key">
+      ${t('aiModel', 'Model (leave empty for the default)', 'Default: Gemini <span class="k">gemini-3.5-flash-lite</span>, Groq <span class="k">openai/gpt-oss-120b</span>')}
+      <select id="models" class="hide" style="margin-top:6px" onchange="if(this.value)document.querySelector('[data-k=aiModel]').value=this.value"></select>
+      <div class="seg"><button class="btn sm ghost" onclick="saveSettings(true);call('loadModels')">Load models</button><button class="btn sm" onclick="saveSettings(true);toast('Testing…');call('testAi')">Test AI</button></div></div></div>
+  <div class="card"><h2>💳 Payment after order</h2>
+    ${sw('payment.enabled', 'Send payment details after an order')}
+    ${t('payment.upiId', 'UPI ID', '', 'shopname@okicici')}${t('payment.payeeName', 'Name on UPI')}
+    <details><summary>Bank account (optional)</summary>${t('payment.accountName', 'Account name')}${t('payment.accountNumber', 'Account number')}${t('payment.ifsc', 'IFSC')}${t('payment.bankName', 'Bank name')}</details>
+    ${t('payment.note', 'Note after payment details')}</div>
+  <div class="card"><h2>🧠 Behaviour</h2>
+    ${sw('ordersEnabled', 'Take orders on WhatsApp', 'Customers order by replying with a quantity.')}
+    ${sw('medicalMode', 'Medical / health camp mode', 'Adds the Camps tab, REGISTER flow, emergency replies (108/112) and medical safety rules.')}
+    ${sw('ownerAlerts', 'Alert me on this phone', 'New orders, registrations, and when a customer needs a person.')}
+    ${t('replyDelaySeconds', 'Wait before replying (seconds)', 'A few seconds looks more natural.')}
+    ${t('handoffWords', 'Words that call a person', 'Comma separated. The bot replies with the message below and stays quiet in that chat.')}
+    ${t('handoffMessage', 'Hand-off message')}
+    ${t('pauseMinutes', 'Stay quiet in a chat for (minutes)', 'After a hand-off, or when you tap Pause bot on a chat.')}
+    ${t('ignoreNames', 'Never reply to these contacts', 'Exact names as shown in WhatsApp, comma separated (family, staff…).')}
+    ${t('pageSize', 'Products per page')}</div>
+  <div class="savebar"><button class="btn am wide" onclick="saveSettings()">💾 Save settings</button></div>
+  <div class="card" style="margin-top:12px"><h2>📦 Backup</h2><div class="seg"><button class="btn sm ghost" onclick="call('exportBackup')">⬇ Save backup</button><button class="btn sm ghost" onclick="call('importBackup')">⬆ Restore backup</button></div><div class="help">Backup has settings, products, orders, chats and camps. Use it to move to a new phone.</div></div>`;
+}
+function get(o, k) { return k.split('.').reduce((a, x) => a?.[x], o) ?? ''; }
+function put(o, k, v) { const p = k.split('.'); let a = o; p.slice(0, -1).forEach(x => a = a[x] = a[x] || {}); a[p[p.length - 1]] = v; }
+function saveSettings(quiet) {
+  const c = JSON.parse(JSON.stringify(S.config || {}));
+  document.querySelectorAll('[data-k]').forEach(e => {
+    let v = e.type === 'checkbox' ? e.checked : e.value;
+    if (['replyDelaySeconds', 'pauseMinutes', 'pageSize'].includes(e.dataset.k)) v = Number(v) || 0;
+    put(c, e.dataset.k, v);
+  });
+  call('saveConfig', JSON.stringify(c)); S.config = c;
+  if (!quiet) { toast('✅ Settings saved'); refresh(); drawNav(); }
+}
+
+window.goBack = () => { if (openChat || openOrder || campEdit) { openChat = openOrder = campEdit = null; draw(); return true; } if (tab !== 'home') { go('home'); return true; } return false; };
+refresh(); draw();
+setInterval(() => { if (['home', 'chats', 'orders'].includes(tab) && !document.hidden) refresh(); }, 5000);
+</script>
+</body>
+</html>
