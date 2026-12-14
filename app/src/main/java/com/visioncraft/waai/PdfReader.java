@@ -106,12 +106,17 @@ final class PdfReader {
                 int x0 = clamp((float) j[2] * scale, page.getWidth()), y0 = clamp((float) j[3] * scale, page.getHeight());
                 int x1 = clamp((float) j[4] * scale, page.getWidth()), y1 = clamp((float) j[5] * scale, page.getHeight());
                 if (x1 - x0 < 20 || y1 - y0 < 20) continue;
-                Bitmap cell = Bitmap.createBitmap(page, x0, y0, x1 - x0, y1 - y0);
-                Bitmap photo = trim(cell);
-                if (photo != null) { MainActivity.saveBitmap(photo, dest); n++; }
+                try {
+                    Bitmap cell = Bitmap.createBitmap(page, x0, y0, x1 - x0, y1 - y0);
+                    Bitmap photo = trim(cell);
+                    if (photo != null) { MainActivity.saveBitmap(photo, dest); n++; }
+                } catch (Throwable one) { /* skip this one photo */ }
             }
             if (page != null) page.recycle();
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            Core.get(a).st.log("⚠️ Photos from PDF stopped after " + n + ": " + t.getClass().getSimpleName() + " " + t.getMessage());
+        }
+        Core.get(a).st.log("🖼️ " + n + " photos cut from the PDF (" + jobs.size() + " new products)");
         return n;
     }
     static int clamp(float v, int max) { return Math.max(0, Math.min(max, Math.round(v))); }

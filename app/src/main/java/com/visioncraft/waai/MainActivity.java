@@ -18,6 +18,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.widget.Toast;
 
 import com.visioncraft.waai.engine.Api;
@@ -62,7 +64,20 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            /** Product photos are served by the app itself: https://waai-photo.local/<file>.jpg */
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!"waai-photo.local".equals(u.getHost())) return null;
+                String name = u.getLastPathSegment();
+                File f = name == null || name.contains("..") || name.contains("/") ? null : new File(PhotoProvider.dir(MainActivity.this), name);
+                Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache"); h.put("Access-Control-Allow-Origin", "*");
+                try {
+                    if (f != null && f.exists()) return new WebResourceResponse("image/jpeg", null, 200, "OK", h, new java.io.FileInputStream(f));
+                } catch (Exception ignored) {}
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", h, new ByteArrayInputStream(new byte[0]));
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/ui/index.html");
@@ -214,7 +229,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getPhotos() {
             Map<String, Object> m = new LinkedHashMap<>();
             File[] fs = PhotoProvider.dir(MainActivity.this).listFiles();
-            if (fs != null) for (File f : fs) { String n = f.getName(); if (n.endsWith(".jpg") && !n.startsWith("_")) m.put(n.substring(0, n.length() - 4), "file://" + f.getAbsolutePath() + "?v=" + f.lastModified()); }
+            if (fs != null) for (File f : fs) { String n = f.getName(); if (n.endsWith(".jpg") && !n.startsWith("_")) m.put(n.substring(0, n.length() - 4), "https://waai-photo.local/" + n + "?v=" + f.lastModified()); }
             return Json.stringify(m);
         }
         @JavascriptInterface public void pickPhoto(String id) {
