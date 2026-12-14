@@ -45,6 +45,11 @@ public class Engine {
             st.log("💬 " + chatKey + ": " + cut(text, 80));
             for (String ig : Json.str(st.config, "ignoreNames", "").split(",")) if (!ig.trim().isEmpty() && chatKey.equalsIgnoreCase(ig.trim())) { st.saveChats(); return null; }
             if (!Json.bool(st.config, "botEnabled", true)) { st.saveChats(); return null; }
+            if (loopDetected(c, now)) {
+                pause(c); st.saveChats();
+                alert("⛔ Loop stopped", "Too many replies in a row to " + chatKey + ". The bot is paused in this chat. Check it in WhatsApp.");
+                return null;
+            }
             reply = safety(chatKey, text);
             if (reply == null && Json.num(c, "pausedUntil", 0) > now) { st.saveChats(); return null; }
             if (reply == null) reply = shop(chatKey, c, text);
@@ -77,6 +82,21 @@ public class Engine {
     }
 
     // ------------------------------------------------------------------ helpers
+    /** A loop: the same bot reply 4 times in 3 minutes, or more than 15 replies in a minute, to one chat. */
+    boolean loopDetected(Map<String, Object> c, long now) {
+        if (Json.str(c, "name", "").equals(Api.TEST_CHAT) || !Json.bool(st.config, "loopGuard", true)) return false;
+        int perMin = 0; Map<String, Integer> same = new HashMap<>();
+        for (Object o : Json.list(c, "history")) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (!Json.str(m, "r", "").equals("a")) continue;
+            long age = now - (long) Json.num(m, "at", 0);
+            if (age < 60000) perMin++;
+            if (age < 180000) { String t = Json.str(m, "t", ""); t = t.length() > 120 ? t.substring(0, 120) : t; same.merge(t, 1, Integer::sum); }
+        }
+        if (perMin > 15) return true;
+        for (int n : same.values()) if (n >= 4) return true;
+        return false;
+    }
     void push(Map<String, Object> c, String role, String t) {
         List<Object> h = Json.list(c, "history");
         Map<String, Object> m = new LinkedHashMap<>(); m.put("r", role); m.put("t", t); m.put("at", System.currentTimeMillis());

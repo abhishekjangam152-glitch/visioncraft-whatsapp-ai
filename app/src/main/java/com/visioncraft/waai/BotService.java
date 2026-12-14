@@ -62,17 +62,31 @@ public class BotService extends NotificationListenerService {
         if (title.isEmpty() || title.equalsIgnoreCase("WhatsApp") || title.equalsIgnoreCase("WhatsApp Business")) return;
 
         String text = null; long time = sbn.getPostTime(); boolean fromMe = false;
+        String self = str(ex.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME));
+        if (self.isEmpty() && Build.VERSION.SDK_INT >= 28) {
+            Object u = ex.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
+            if (u instanceof android.app.Person && ((android.app.Person) u).getName() != null) self = ((android.app.Person) u).getName().toString().trim();
+        }
         Parcelable[] msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES);
         if (msgs != null && msgs.length > 0 && msgs[msgs.length - 1] instanceof Bundle) {
             Bundle last = (Bundle) msgs[msgs.length - 1];
             text = str(last.getCharSequence("text"));
             time = last.getLong("time", time);
-            Object person = Build.VERSION.SDK_INT >= 28 ? last.getParcelable("sender_person") : null;
-            CharSequence sender = last.getCharSequence("sender");
-            if (person == null && (sender == null || sender.length() == 0)) fromMe = true;   // our own reply shown in the thread
+            String sender = str(last.getCharSequence("sender"));
+            if (sender.isEmpty() && Build.VERSION.SDK_INT >= 28) {
+                Object person = last.getParcelable("sender_person");
+                if (person instanceof android.app.Person && ((android.app.Person) person).getName() != null) sender = ((android.app.Person) person).getName().toString().trim();
+            }
+            if (sender.isEmpty()) fromMe = true;                                              // no sender = the phone owner
+            else if (!self.isEmpty() && sender.equalsIgnoreCase(self)) fromMe = true;          // sender is the owner's own name
+            else if (sender.matches("(?i)you|me|aap|आप|तुम्ही|तुम")) fromMe = true;
         }
         if (text == null || text.isEmpty()) text = str(ex.getCharSequence(Notification.EXTRA_TEXT));
         if (fromMe || text.isEmpty()) return;
+        if (sentRecently(title, text)) return;                                                // echo of our own reply
+        Long lastT = lastMsgTime.get(title);
+        if (lastT != null && time < lastT) return;                                           // an older message shown again
+        lastMsgTime.put(title, time);
         if (text.matches("(?i)^\\d+ new messages?$|^checking for new messages.*|^.*messages from \\d+ chats$")) return;
 
         String key = title + "|" + text + "|" + time;
@@ -88,6 +102,7 @@ public class BotService extends NotificationListenerService {
             try { Thread.sleep(Math.max(0, Math.min(30, delay)) * 1000L); } catch (InterruptedException ignored) {}
             Notification.Action a = replyActions.get(chat);
             if (a == null) a = act;
+            remember(chat, reply);
             if (send(a, reply)) core.st.log("🤖 → " + chat + ": " + (reply.length() > 60 ? reply.substring(0, 60) + "…" : reply.replace('\n', ' ')));
             else core.st.log("⚠️ Could not reply to " + chat + " (notification was cleared). Open WhatsApp to reply.");
         });
@@ -116,6 +131,29 @@ public class BotService extends NotificationListenerService {
         return null;
     }
 
+    /** What the bot sent per chat in the last 15 minutes, so its own replies are never read back as customer messages. */
+    private static final Map<String, java.util.ArrayDeque<Object[]>> sent = new ConcurrentHashMap<>();
+    private final Map<String, Long> lastMsgTime = new ConcurrentHashMap<>();
+    static String norm(String t) { return t == null ? "" : t.replaceAll("[\\s*_~]+", " ").trim().toLowerCase(); }
+    static void remember(String chat, String text) {
+        java.util.ArrayDeque<Object[]> q = sent.computeIfAbsent(chat, k -> new java.util.ArrayDeque<>());
+        synchronized (q) { q.addLast(new Object[]{norm(text), System.currentTimeMillis()}); while (q.size() > 20) q.removeFirst(); }
+    }
+    static boolean sentRecently(String chat, String text) {
+        java.util.ArrayDeque<Object[]> q = sent.get(chat);
+        if (q == null) return false;
+        String n = norm(text); long now = System.currentTimeMillis();
+        synchronized (q) {
+            for (Object[] e : q) {
+                if (now - (long) e[1] > 15 * 60000L) continue;
+                String m = (String) e[0];
+                if (m.equals(n)) return true;
+                if (n.length() >= 20 && (m.startsWith(n) || n.startsWith(m) || m.contains(n))) return true;   // WhatsApp may shorten long texts
+            }
+        }
+        return false;
+    }
+
     boolean send(Notification.Action a, String text) {
         try {
             RemoteInput[] ris = a.getRemoteInputs();
@@ -135,6 +173,7 @@ public class BotService extends NotificationListenerService {
         BotService s = instance;
         Notification.Action a = replyActions.get(chat);
         if (s == null || a == null) return false;
+        remember(chat, text);
         boolean ok = s.send(a, text);
         if (!ok) replyActions.remove(chat);
         return ok;

@@ -31,6 +31,7 @@ public class EngineTest {
                 return "AI-REPLY(" + last + ") prompt has " + system.split("\n").length + " lines";
             }
         };
+        st.config.put("loopGuard", false);   // the test types faster than any human
         e = new Engine(st, fake, (t, x) -> alerts.add(t + " | " + x));
         System.out.println("products: " + st.products.size() + ", auto keywords filled: " + e.cat.autoKeywords());
 
@@ -84,6 +85,13 @@ public class EngineTest {
         r = say("Neha", "what are your timings?"); check(r.contains("team will reply"), "fallback without AI");
         r = say("Neha", "hello??");            check(r.contains("Namaste") || r.contains("Welcome"), "greeting still works");
         r = say("Neha", "any discount?");      check(r == null, "no repeated fallback within 10 min");
+
+        // loop brake
+        st.config.put("aiProvider", "none"); st.config.put("loopGuard", true);
+        e.st.chat("Ravi Kumar").put("pausedUntil", 0L); e.st.chat("Ravi Kumar").put("history", new ArrayList<>());
+        int replies = 0; for (int i = 0; i < 8; i++) { String x = e.handle("Ravi Kumar", "📦 *Your order* 🧾 *Order #" + oid + "*"); if (x != null) replies++; }
+        check(replies == 4, "loop brake stops the same reply after 4 (" + replies + ")");
+        check(alerts.stream().anyMatch(x -> x.contains("Loop stopped")), "owner alerted about the loop");
 
         st.saveAll();
         System.out.println("\nsaved files: " + Arrays.toString(dir.list()));
