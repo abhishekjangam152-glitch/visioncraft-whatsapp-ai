@@ -31,6 +31,7 @@ public final class Core {
         en = new Engine(st, ai, this::alert);
         api = new Api(st, en, ai);
         en.hasPhoto = id -> new java.io.File(PhotoProvider.dir(app), Engine.safeId(id) + ".jpg").exists();
+        en.photoRequest = this::photoAlert;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CH, "Orders & urgent chats", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("New orders, registrations and customers who need you");
@@ -39,6 +40,21 @@ public final class Core {
     }
     public static synchronized Core get(Context c) { if (inst == null) inst = new Core(c); return inst; }
 
+    /** "📷 Ravi wants photos — tap to send": opens WhatsApp's share screen with the photos ready. */
+    void photoAlert(String chat, java.util.List<String> ids) {
+        try {
+            Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .setAction("waai.SEND_PHOTOS." + System.currentTimeMillis())
+                .putExtra("sendPhotos", com.visioncraft.waai.engine.Json.stringify(ids)).putExtra("chat", chat);
+            PendingIntent pi = PendingIntent.getActivity(app, nid, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String text = "Tap to send " + ids.size() + (ids.size() == 1 ? " photo" : " photos") + ", then choose " + chat + "'s chat in WhatsApp.";
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(app, CH) : new Notification.Builder(app);
+            b.setSmallIcon(R.drawable.ic_stat).setContentTitle("📷 " + chat + " wants photos").setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(pi);
+            if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH);
+            app.getSystemService(NotificationManager.class).notify(nid++, b.build());
+        } catch (Exception ignored) { }
+    }
     void alert(String title, String text) {
         try {
             Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

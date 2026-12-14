@@ -83,6 +83,16 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/ui/index.html");
         setContentView(web);
+        handleIntent(getIntent());
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handleIntent(i); }
+    /** Tapped a "wants photos" notification: open WhatsApp's share screen with those photos. */
+    private void handleIntent(Intent i) {
+        if (i == null || i.getStringExtra("sendPhotos") == null) return;
+        String ids = i.getStringExtra("sendPhotos"), chat = i.getStringExtra("chat");
+        i.removeExtra("sendPhotos");
+        if (chat != null) Toast.makeText(this, "Choose " + chat + "'s chat and tap send", Toast.LENGTH_LONG).show();
+        web.postDelayed(() -> new Bridge().sendPhotos(ids), 600);
     }
     @Override protected void onResume() { super.onResume(); event("refresh", "{}"); }
     @Override public void onBackPressed() {

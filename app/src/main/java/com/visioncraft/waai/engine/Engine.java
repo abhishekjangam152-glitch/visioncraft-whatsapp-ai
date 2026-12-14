@@ -17,6 +17,8 @@ public class Engine {
     public Engine(Store st, Ai ai, Notifier nt) { this.st = st; this.cat = new Catalog(st); this.ai = ai; this.nt = nt == null ? (a, b) -> {} : nt; }
     /** Tells the engine whether a product has a photo saved in the app (set by the Android app). */
     public java.util.function.Predicate<String> hasPhoto = id -> false;
+    /** Called when a customer asks for photos: (chat, product codes with photos). The app shows a tap-to-send notification. */
+    public java.util.function.BiConsumer<String, List<String>> photoRequest = (chat, ids) -> {};
     public static String safeId(String id) { return id.replaceAll("[^A-Za-z0-9_.-]", "_"); }
     /** Web link of a product photo, or "" if there is none. */
     public String photoLink(Map<String, Object> p) {
@@ -40,6 +42,7 @@ public class Engine {
     static final Pattern ORDER_ID = Pattern.compile("\\b(ORD\\d{4,8})\\b", F);
     static final Pattern STATUS = Pattern.compile("^(status|track|tracking|order status|my order|my orders|mera order|order kaha hai|where is my order)[\\s!?.]*$", F);
     static final Pattern REGISTER = Pattern.compile("^(register|registration|regestration|camp|camps|health camp|medical camp|eye camp|blood donation|checkup|check up|check-up|free checkup|panjikaran|naam likhwana|naam likhao)[\\s!.?]*$", F);
+    static final Pattern PHOTO = Pattern.compile("^(photo|photos|foto|fotos|image|images|img|pic|pics|picture|pictures|tasveer|tasvir|photo dikhao|photo bhejo|photo send karo|send photo|send photos|show photo|show photos|photo chahiye|photo dikha|फोटो|फ़ोटो)[\\s!?.🙏]*$", F);
     static final Pattern MY_TOKEN = Pattern.compile("^(my token|token|my registration|my registrations)[\\s!.?]*$", F);
     static final Pattern EMERGENCY = Pattern.compile("(chest pain|heart attack|can'?t breathe|cannot breathe|not breathing|breathing (problem|difficulty)|saans (nahi|nhi|lene)|unconscious|behosh|bleeding (a lot|heavily|badly)|khoon (bahut|band nahi)|accident|stroke|paralysis|lakwa|seizure|fits aa|poison|zeher|snake ?bite|saanp ne|severe burn|high fever.*(baby|child|bachche)|emergency)", F);
     static final Pattern SELF_HARM = Pattern.compile("(suicide|kill myself|end my life|want to die|marna chahta|marna chahti|khudkushi|aatmahatya|jaan de d|self ?harm)", F);
@@ -195,6 +198,7 @@ public class Engine {
             alert("📷 Customer sent a photo/file", key);
             return "🙏 Thank you! Our team will check it and reply to you shortly.";
         }
+        if (PHOTO.matcher(low).matches()) return photos(key, c);
         if (low.startsWith("[sent a voice")) return "🙏 Sorry, I can't listen to voice messages. Please *type* your question and I'll reply right away." + (cat.live().isEmpty() ? "" : "\nType *MENU* to see products & prices.");
         if (GREET.matcher(low).matches()) { c.remove("flow"); c.remove("view"); return welcome(key); }
         if (REGISTER.matcher(low).matches() && (!upcomingCamps().isEmpty() || Json.bool(st.config, "medicalMode", false))) return startCamp(c);
@@ -276,9 +280,35 @@ public class Engine {
         }
         t.append("\n👉 Reply with a *number*");
         if (pages > 1 && page + 1 < pages) t.append(" · *MORE* for next page");
+        if (anyPhoto(viewing(c))) t.append("\n📷 Type *PHOTO* to see pictures");
         if (!Json.str(v, "back", "none").equals("none")) t.append("\n↩️ *BACK* · 🏠 *MENU*");
         return t.toString();
     }
+    /** Customer typed PHOTO: links if the shop has a photo website, and a tap-to-send alert for the owner. */
+    String photos(String key, Map<String, Object> c) {
+        List<String> ids = new ArrayList<>();
+        for (String id : viewing(c)) if (hasPhoto.test(id) || !photoLinkOf(id).isEmpty()) ids.add(id);
+        if (viewing(c).isEmpty()) return "📷 Which product would you like to see? Type *MENU*, choose a product, then type *PHOTO*.";
+        if (ids.isEmpty()) return "🙏 Sorry, we don't have photos of these products yet. Our team can help, just ask!";
+        List<String> withApp = new ArrayList<>(); for (String id : ids) if (hasPhoto.test(id)) withApp.add(id);
+        if (!withApp.isEmpty()) { photoRequest.accept(key, withApp); st.log("📷 " + key + " asked for " + withApp.size() + " photo(s)"); }
+        StringBuilder t = new StringBuilder();
+        int n = 0;
+        for (String id : ids) {
+            String link = photoLinkOf(id); if (link.isEmpty()) continue;
+            Map<String, Object> p = cat.byId(id);
+            if (n++ == 0) t.append("📷 *Photos*\n");
+            String u = Json.str(p, "unit", "");
+            t.append("\n• *").append(Json.str(p, "name", "")).append("*").append(u.isEmpty() || u.length() > 30 ? "" : " · " + u).append(" — ").append(money(Json.num(p, "price", 0))).append("\n").append(link).append("\n");
+            if (n >= 10) break;
+        }
+        boolean item = Json.str((Map<String, Object>) c.get("view"), "type", "").equals("item");
+        if (n > 0) return t.append(item ? "\n🛒 Reply with the *quantity* to order" : "\n👉 Reply with the *number* from the list to choose").append("\n↩️ *BACK* · 🏠 *MENU*").toString();
+        return "📷 Sure! Sending you the photos here in a moment 🙏";
+    }
+    String photoLinkOf(String id) { Map<String, Object> p = cat.byId(id); return p == null ? "" : photoLink(p); }
+    boolean anyPhoto(List<String> ids) { for (String id : ids) if (hasPhoto.test(id) || !photoLinkOf(id).isEmpty()) return true; return false; }
+
     /** Product codes on the customer's screen right now (the list page, the options, or the one product). */
     public List<String> viewing(Map<String, Object> c) {
         List<String> out = new ArrayList<>();
@@ -345,6 +375,7 @@ public class Engine {
         String d = Json.str(p, "description", ""); if (!d.isEmpty() && !d.equalsIgnoreCase(Json.str(p, "name", ""))) t.append("\n\n").append(cut(d, 350));
         String img = photoLink(p);
         if (!img.isEmpty()) t.append("\n\n📷 Photo: ").append(img);
+        else if (hasPhoto.test(id)) t.append("\n\n📷 Type *PHOTO* to see its picture");
         if (Json.bool(st.config, "ordersEnabled", true)) t.append("\n\n🛒 To order, reply with the *quantity* (e.g. *1*)");
         else t.append("\n\n📞 Message us to order this item.");
         t.append("\n↩️ *BACK* · 🏠 *MENU*");

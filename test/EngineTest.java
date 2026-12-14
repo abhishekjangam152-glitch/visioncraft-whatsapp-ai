@@ -40,6 +40,13 @@ public class EngineTest {
         r = say("Ravi Kumar", "menu");         check(r.contains("1.*") && r.contains("Remedies"), "category menu");
         r = say("Ravi Kumar", "1");            check(r.contains("📂") && r.contains("Aluminium Moon Helix — from *₹90*"), "category list, same-name items grouped");
         check(e.viewing(st.chat("Ravi Kumar")).contains("SSV001") && e.viewing(st.chat("Ravi Kumar")).size() >= 10, "app knows which products the customer sees");
+        List<String> asked = new ArrayList<>();
+        e.hasPhoto = id -> id.equals("SSV001") || id.equals("SSV002");
+        e.photoRequest = (chat, ids) -> asked.addAll(ids);
+        r = say("Ravi Kumar", "photo");        check(r.contains("Sending you the photos") && asked.contains("SSV001") && asked.contains("SSV002") && asked.size() == 2, "PHOTO → owner gets tap-to-send for the 2 products with photos");
+        st.config.put("photoBaseUrl", "https://shop.in/p/");
+        r = say("Ravi Kumar", "images");       check(r.contains("https://shop.in/p/SSV001.jpg") && r.contains("https://shop.in/p/SSV002.jpg"), "PHOTO → photo links when a photo website is set");
+        st.config.put("photoBaseUrl", ""); e.hasPhoto = id -> false;
         r = say("Ravi Kumar", "more");         check(r.contains("page 2"), "next page");
         r = say("Ravi Kumar", "back");         r = say("Ravi Kumar", "1");
         r = say("Ravi Kumar", "1");            check(r.contains("choose an option") && r.contains("*1.* 3\" · 1 Pc — *₹90*"), "options list shows sizes");
