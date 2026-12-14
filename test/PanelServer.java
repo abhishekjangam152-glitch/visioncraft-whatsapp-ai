@@ -48,7 +48,7 @@ public class PanelServer {
             case "saveConfig": api.saveConfig(s(a,0)); return "ok";
             case "setBotEnabled": api.setBotEnabled((Boolean) a.get(0)); return "ok";
             case "setChatPaused": api.setChatPaused(s(a,0), (Boolean) a.get(1)); return "ok";
-            case "setOrderStatus": { String r = api.setOrderStatus(s(a,0), s(a,1)); System.out.println("SEND " + r); return "{\"sent\":true}"; }
+            case "setOrderStatus": { String r = api.setOrderStatus(s(a,0), s(a,1)); System.out.println("SEND " + r); return r.contains("error") ? r : "{\"sent\":true}"; }
             case "setPayment": api.setPayment(s(a,0), s(a,1)); return "ok";
             case "searchTest": return api.searchTest(s(a,0));
             case "autoKeywords": return String.valueOf(api.autoKeywords());
@@ -61,6 +61,10 @@ public class PanelServer {
             case "testAi": return "EV:aitest:" + api.testAi();
             case "resetTest": api.resetTest(); return "ok";
             case "exportCsv": return "EV:export:{\"name\":\"" + s(a,0) + ".csv\"}";
+            case "getPhotos": return "{\"SSV192\":\"https://placehold.co/300x300/0b5d4e/fbbf24/png?text=Owl\"}";
+            case "saveProduct": return api.saveProduct(s(a,0));
+            case "deleteProduct": api.deleteProduct(s(a,0)); return "ok";
+            case "sendPhoto": System.out.println("SHARE PHOTO " + s(a,0)); return "{\"ok\":true}";
             default: return "ok";
         }
     }

@@ -54,6 +54,11 @@ public class EngineTest {
         String oid = r.replaceAll("(?s).*Order #(ORD\\d+).*", "$1");
         r = say("Ravi Kumar", "status");       check(r.contains(oid), "order status");
         String upd = e.setOrderStatus(oid, "Packed"); System.out.println("\n[owner update]\n" + upd); check(upd.contains("Packed") && upd.contains("Timeline"), "status update card");
+        check(e.setOrderStatus(oid, "Confirmed") == null, "can't go back from Packed to Confirmed");
+        check(e.setOrderStatus(oid, "Packed") == null, "same status twice is ignored");
+        check(e.setOrderStatus(oid, "Delivered") != null, "Packed → Delivered allowed");
+        check(e.setOrderStatus(oid, "Cancelled") == null && e.setOrderStatus(oid, "Confirmed") == null, "Delivered is final");
+        check(Json.list(e.order(oid), "timeline").size() == 3, "timeline has no duplicates");
         r = say("Ravi Kumar", "copper pyramid"); check(r.toLowerCase().contains("pyramid"), "multi-word search");
         r = say("Ravi Kumar", "1");
         r = say("Ravi Kumar", "1");

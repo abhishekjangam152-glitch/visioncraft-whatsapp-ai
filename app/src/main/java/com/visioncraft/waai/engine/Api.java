@@ -84,11 +84,27 @@ public class Api {
 
     /** Returns {msg} = the text to send the customer (or null). */
     public String setOrderStatus(String id, String status) {
-        String msg = en.setOrderStatus(id, status);
         Map<String, Object> o = en.order(id);
-        Map<String, Object> r = new LinkedHashMap<>(); r.put("msg", msg); r.put("chat", o == null ? null : Json.str(o, "chat", ""));
+        Map<String, Object> r = new LinkedHashMap<>();
+        if (o == null) { r.put("error", "Order not found"); return Json.stringify(r); }
+        String block = Engine.statusBlock(Json.str(o, "status", "Placed"), status);
+        if (block != null) { r.put("error", block); return Json.stringify(r); }
+        r.put("msg", en.setOrderStatus(id, status)); r.put("chat", Json.str(o, "chat", ""));
         return Json.stringify(r);
     }
+    /** Edit one product from the app (name, price, unit, category, keywords, description, stock). */
+    public synchronized String saveProduct(String json) {
+        Map<String, Object> np = Json.obj(json); String id = Json.str(np, "id", "").trim();
+        if (id.isEmpty() || Json.str(np, "name", "").trim().isEmpty()) return "{\"error\":\"Name is required\"}";
+        Map<String, Object> p = en.cat.byId(Json.str(np, "oldId", id));
+        if (p == null) { p = new LinkedHashMap<>(); st.products.add(p); }
+        else if (!id.equals(Json.str(p, "id", "")) && en.cat.byId(id) != null) return "{\"error\":\"Another product already has code " + id + "\"}";
+        for (String k : new String[]{"id", "name", "unit", "category", "keywords", "description", "image"}) if (np.containsKey(k)) p.put(k, Json.str(np, k, "").trim());
+        p.put("price", Json.num(np, "price", 0)); p.put("available", Json.bool(np, "available", true));
+        st.saveProducts();
+        return "{\"ok\":true}";
+    }
+    public synchronized void deleteProduct(String id) { st.products.removeIf(o -> Json.str((Map<String, Object>) o, "id", "").equalsIgnoreCase(id)); st.saveProducts(); }
     public void setPayment(String id, String status) { en.setPayment(id, status); }
 
     public synchronized void saveCamp(String json) {

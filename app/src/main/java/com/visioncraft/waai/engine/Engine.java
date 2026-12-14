@@ -317,6 +317,8 @@ public class Engine {
         StringBuilder t = new StringBuilder("*").append(Json.str(p, "name", "")).append("*\n💰 *").append(money(Json.num(p, "price", 0))).append("*");
         String u = Json.str(p, "unit", ""); if (!u.isEmpty()) t.append("  ·  ").append(u);
         String d = Json.str(p, "description", ""); if (!d.isEmpty() && !d.equalsIgnoreCase(Json.str(p, "name", ""))) t.append("\n\n").append(cut(d, 350));
+        String img = Json.str(p, "image", "");
+        if (img.matches("(?i)https?://\\S+")) t.append("\n\n📷 Photo: ").append(img);
         if (Json.bool(st.config, "ordersEnabled", true)) t.append("\n\n🛒 To order, reply with the *quantity* (e.g. *1*)");
         else t.append("\n\n📞 Message us to order this item.");
         t.append("\n↩️ *BACK* · 🏠 *MENU*");
@@ -439,10 +441,22 @@ public class Engine {
         for (Object o : st.orders) { Map<String, Object> m = (Map<String, Object>) o; if (key.equals(Json.str(m, "chat", ""))) best = m; }
         return best;
     }
+    public static final List<String> STEPS = Arrays.asList("Placed", "Confirmed", "Packed", "Out for delivery", "Delivered");
+    /** Why a status change is not allowed, or null if it is. Orders only move forward; Delivered and Cancelled are final. */
+    public static String statusBlock(String cur, String next) {
+        if (cur.equals("Delivered")) return "This order is already delivered. Its status can't be changed.";
+        if (cur.equals("Cancelled")) return "This order is cancelled. Its status can't be changed.";
+        if (next.equals(cur)) return "The order is already " + cur + ".";
+        if (next.equals("Cancelled")) return null;
+        int a = STEPS.indexOf(cur), b = STEPS.indexOf(next);
+        if (b < 0) return "Unknown status.";
+        if (b < a) return "The order is already " + cur + ". It can't go back to " + next + ".";
+        return null;
+    }
     /** Called from the app when the owner changes an order's status. Returns the message to send the customer. */
     public synchronized String setOrderStatus(String id, String status) {
         Map<String, Object> o = order(id);
-        if (o == null) return null;
+        if (o == null || statusBlock(Json.str(o, "status", "Placed"), status) != null) return null;
         o.put("status", status);
         Map<String, Object> e = new LinkedHashMap<>(); e.put("s", status); e.put("at", System.currentTimeMillis());
         Json.list(o, "timeline").add(e);

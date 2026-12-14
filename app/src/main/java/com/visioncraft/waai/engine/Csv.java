@@ -70,6 +70,7 @@ public final class Csv {
             p.put("price", price);
             p.put("unit", get(row, idx, "unit")); p.put("category", get(row, idx, "category"));
             p.put("keywords", get(row, idx, "keywords")); p.put("description", get(row, idx, "description"));
+            String img = get(row, idx, "image"); if (img.matches("(?i)https?://.*")) p.put("image", img);
             String av = get(row, idx, "available").toLowerCase(Locale.ROOT);
             p.put("available", !av.matches("no|n|0|false|out|out of stock|na|unavailable"));
             out.add(p);

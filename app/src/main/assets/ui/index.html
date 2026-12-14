@@ -86,7 +86,11 @@ const call = (m, ...a) => { try { return B[m](...a) } catch (e) { console.error(
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const wa = s => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>');
 const $ = id => document.getElementById(id);
-let S = {}, tab = 'home', openChat = null, openOrder = null, campEdit = null;
+let S = {}, tab = 'home', openChat = null, openOrder = null, campEdit = null, openProd = null, PH = null;
+const safeId = id => String(id).replace(/[^A-Za-z0-9_.-]/g, '_');
+const photos = () => PH || (PH = J(call('getPhotos')) || {});
+const photoOf = id => photos()[safeId(id)] || '';
+const thumb = (id, size = 48) => { const u = photoOf(id); return u ? `<img src="${esc(u)}" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:10px;flex:none;background:#eef2f1">` : `<div style="width:${size}px;height:${size}px;border-radius:10px;flex:none;background:#eef2f1;display:grid;place-items:center;color:#9bb0aa;font-size:${Math.round(size / 2.4)}px">📷</div>`; };
 const money = v => (S.config?.currency || '₹') + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
 const when = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
@@ -101,6 +105,9 @@ window.onNative = (ev, data) => {
   else if (ev === 'models') { const sel = $('models'); if (d.error) { toast('❌ ' + d.error); return; } sel.innerHTML = '<option value="">— pick a model —</option>' + d.models.map(m => `<option>${esc(m)}</option>`).join(''); sel.classList.remove('hide'); toast(`Found ${d.models.length} models`); }
   else if (ev === 'aitest') toast(d.error ? '❌ ' + d.error : '✅ AI works: ' + d.reply.slice(0, 80));
   else if (ev === 'refresh') refresh();
+  else if (ev === 'photo') { PH = null; toast(d.ok ? '✅ Photo saved' : '❌ Could not read that photo'); if (tab === 'catalog') draw(); }
+  else if (ev === 'photosProgress') toast(`Adding photos… ${d.count}`);
+  else if (ev === 'photos') { PH = null; toast(d.error ? '❌ ' + d.error : `✅ Added ${d.count} photos` + (d.skipped ? ` (${d.skipped} names didn't match a product code)` : '')); if (tab === 'catalog') draw(); }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
@@ -109,10 +116,10 @@ function drawNav() {
   $('nav').innerHTML = TABS.filter(t => t[0] !== 'camps' || S.config?.medicalMode).map(t =>
     `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
 }
-function go(t) { tab = t; openChat = null; openOrder = null; campEdit = null; draw(); window.scrollTo(0, 0); }
+function go(t) { tab = t; openChat = null; openOrder = null; campEdit = null; openProd = null; draw(); window.scrollTo(0, 0); }
 function refresh() { S = J(call('getState')) || S; $('botOn').checked = !!S.config?.botEnabled; $('hname').textContent = S.config?.businessName || 'WhatsApp AI'; $('hsub').textContent = S.config?.botEnabled ? (S.perm?.listener ? '🟢 Replying on WhatsApp' : '⚠️ Needs notification access') : '⏸ Bot is OFF'; drawNav(); if (!['settings'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) draw(); }
 function setBot(on) { call('setBotEnabled', on); toast(on ? '✅ Bot is ON' : '⏸ Bot paused for everyone'); refresh(); }
-function draw() { const f = { home: drawHome, chats: drawChats, orders: drawOrders, catalog: drawCatalog, camps: drawCamps, settings: drawSettings }[tab]; $('main').innerHTML = f(); if (tab === 'home') drawTest(); if (tab === 'chats' && openChat) { const b = $('bubs'); if (b) b.scrollTop = b.scrollHeight; } }
+function draw() { drawNav(); const f = { home: drawHome, chats: drawChats, orders: drawOrders, catalog: drawCatalog, camps: drawCamps, settings: drawSettings }[tab]; $('main').innerHTML = f(); if (tab === 'home') drawTest(); if (tab === 'chats' && openChat) { const b = $('bubs'); if (b) b.scrollTop = b.scrollHeight; } }
 
 // ---------------- HOME
 let testLog = [];
@@ -177,10 +184,12 @@ function drawOrders() {
     const pay = o.payment;
     return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="openOrder=null;draw()">← Back</button><div class="grow"><b>#${esc(o.id)}</b> ${stPill(o.status)}</div><b>${money(o.total)}</b></div></div>
     <div class="card"><h2>👤 ${esc(o.customer)}</h2><div class="mut">WhatsApp: ${esc(o.chat)}</div><div style="margin-top:6px">📍 ${esc(o.address)}</div>
-      <div style="margin-top:10px">${(o.items || []).map(i => `<div class="row"><span class="grow">${esc(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div><div class="mut">${esc(i.unit || '')} · ${esc(i.id)}</div>`).join('')}</div></div>
-    <div class="card"><h2>📦 Update status</h2>
+      <div style="margin-top:10px">${(o.items || []).map(i => `<div class="row" style="margin-top:6px">${thumb(i.id, 52)}<div class="grow"><div class="row"><span class="grow">${esc(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div><div class="mut">${esc(i.unit || '')} · ${esc(i.id)}</div>
+        ${photoOf(i.id) ? `<button class="btn sm ghost" style="margin-top:4px" onclick="sendPhoto('${esc(i.id)}')">📤 Send photo</button>` : ''}</div></div>`).join('')}</div></div>
+    <div class="card"><h2>📦 Status</h2>
+      ${['Delivered', 'Cancelled'].includes(o.status) ? `<div class="pill ${o.status === 'Delivered' ? 'ok' : 'red'}" style="margin-bottom:8px">🔒 ${o.status === 'Delivered' ? 'Delivered — order complete' : 'Cancelled'}. Status is locked.</div>` : `
       <label class="row" style="gap:8px;margin-bottom:6px"><input type="checkbox" id="notify" checked> Send the update to the customer on WhatsApp</label>
-      <div class="seg">${STATUSES.map(s => `<button class="btn sm ${s === 'Cancelled' ? 'red' : 'ghost'}" onclick="setStatus('${esc(o.id)}','${s}')">${s}</button>`).join('')}</div>
+      <div class="seg">${STATUSES.map(s => { const ok = canMove(o.status, s); return `<button class="btn sm ${s === 'Cancelled' ? 'red' : 'ghost'}" ${ok ? '' : 'disabled'} onclick="${s === 'Cancelled' ? `if(confirm('Cancel order #${esc(o.id)}?'))` : ''}setStatus('${esc(o.id)}','${s}')">${s}</button>`; }).join('')}</div>`}
       ${(o.timeline || []).map(e => `<div class="mut">✅ ${esc(e.s)} — ${when(e.at)}</div>`).join('')}</div>
     ${pay ? `<div class="card"><h2>💳 Payment <span class="pill ${pay.status === 'Paid' ? 'ok' : 'am'}">${esc(pay.status)}</span></h2>
       <div class="seg"><button class="btn sm" onclick="call('setPayment','${esc(o.id)}','Paid');draw()">Mark as Paid</button><button class="btn sm ghost" onclick="call('setPayment','${esc(o.id)}','Pending');draw()">Mark Pending</button></div>
@@ -192,28 +201,64 @@ function drawOrders() {
     <div class="row" style="gap:6px"><span class="grow mut ell">${esc((o.items || []).map(i => i.name + ' ×' + i.qty).join(', '))}</span>${stPill(o.status)}${o.payment ? `<span class="pill ${o.payment.status === 'Paid' ? 'ok' : 'gr'}">${o.payment.status === 'Paid' ? 'Paid' : 'Unpaid'}</span>` : ''}</div>
     <div class="mut">${when(o.at)}</div></div></div>`).join('') || '<div class="empty">No orders yet</div>'}</div>`;
 }
+const FLOW = ['Placed', 'Confirmed', 'Packed', 'Out for delivery', 'Delivered'];
+function canMove(cur, next) {
+  if (cur === 'Delivered' || cur === 'Cancelled' || cur === next) return false;
+  if (next === 'Cancelled') return true;
+  return FLOW.indexOf(next) > FLOW.indexOf(cur);
+}
+let busy = false;
 function setStatus(id, s) {
-  const r = J(call('setOrderStatus', id, s, $('notify').checked)) || {};
-  toast(r.sent ? `✅ ${s} — customer informed` : r.copied ? `✅ ${s}. Message copied — paste it in WhatsApp` : `✅ Marked ${s}`);
+  if (busy) return; busy = true; setTimeout(() => busy = false, 1500);   // no double taps
+  const r = J(call('setOrderStatus', id, s, $('notify')?.checked ?? false)) || {};
+  toast(r.error ? '⚠️ ' + r.error : r.sent ? `✅ ${s} — customer informed` : r.copied ? `✅ ${s}. Message copied — paste it in WhatsApp` : `✅ Marked ${s}`);
   draw();
 }
+function sendPhoto(id) { const r = J(call('sendPhoto', id)) || {}; if (r.error) toast('❌ ' + r.error); }
 
 // ---------------- CATALOG
 let pq = '';
 function drawCatalog() {
   const ps = J(call('getProducts')) || [];
+  if (openProd) return drawProduct(ps);
   const q = pq.toLowerCase();
   const shown = (q ? ps.filter(p => (p.name + ' ' + p.category + ' ' + p.id + ' ' + (p.keywords || '')).toLowerCase().includes(q)) : ps).slice(0, 80);
   const cats = new Set(ps.map(p => p.category || 'Other'));
-  return `<div class="card"><h2>🛍️ ${ps.length} products · ${cats.size} categories</h2>
-    <div class="seg"><button class="btn sm" onclick="call('importProducts')">⬆ Import CSV</button><button class="btn sm ghost" onclick="call('exportCsv','template')">Template</button><button class="btn sm ghost" onclick="call('exportCsv','products')">⬇ Export</button>
+  const nPh = Object.keys(photos()).length;
+  return `<div class="card"><h2>🛍️ ${ps.length} products · ${cats.size} categories · ${nPh} photos</h2>
+    <div class="seg"><button class="btn sm" onclick="call('importProducts')">⬆ Import CSV</button><button class="btn sm" onclick="call('importPhotosZip')">🖼️ Import photos (ZIP)</button><button class="btn sm ghost" onclick="openProd='new';draw()">+ Add product</button>
+    <button class="btn sm ghost" onclick="call('exportCsv','template')">Template</button><button class="btn sm ghost" onclick="call('exportCsv','products')">⬇ Export</button>
     <button class="btn sm ghost" onclick="toast('Filled keywords for '+call('autoKeywords')+' products');draw()">✨ Auto keywords</button>${ps.length ? `<button class="btn sm red" onclick="if(confirm('Delete all ${ps.length} products?')){call('clearProducts');draw()}">Delete all</button>` : ''}</div>
-    <div class="help">CSV columns: <span class="k">Code, Name, Price, Unit, Category, Keywords, Description, In stock</span>. Importing replaces the whole list. Same file as the PC version.</div></div>
+    <div class="help">CSV columns: <span class="k">Code, Name, Price, Unit, Category, Keywords, Description, In stock</span>. Importing replaces the whole list. Same file as the PC version.<br>Photos ZIP: image files named by product code, e.g. <span class="k">SSV001.jpg</span> (the same photos ZIP as the PC version). Tap a product to add one photo.</div></div>
   <div class="card"><h2>🔎 Search test</h2><div class="row"><input type="text" id="stq" class="grow" placeholder="What a customer would type, e.g. ullu, tamba pyramid" onkeydown="if(event.key==='Enter')stest()"><button class="btn sm" onclick="stest()">Test</button></div><div id="stres" class="mut" style="margin-top:6px"></div></div>
   <div class="card"><input type="text" placeholder="Filter list…" value="${esc(pq)}" oninput="pq=this.value;clearTimeout(window._pf);window._pf=setTimeout(()=>{draw();const e=document.querySelector('[placeholder=\\'Filter list…\\']');e.focus();e.setSelectionRange(e.value.length,e.value.length)},350)">
-    <div style="margin-top:8px">${shown.map(p => `<div class="prod"><div class="grow"><b>${esc(p.name)}</b><div class="mut">${esc(p.id)} · ${esc(p.category || 'Other')}${p.unit ? ' · ' + esc(p.unit) : ''}</div></div>
-      <div style="text-align:right"><b>${money(p.price)}</b><div><span class="pill ${p.available === false ? 'red' : 'ok'}" onclick="call('toggleProduct','${esc(p.id)}');draw()">${p.available === false ? 'Out of stock' : 'In stock'}</span></div></div></div>`).join('') || '<div class="empty">No products. Import your price list CSV.</div>'}
+    <div style="margin-top:8px">${shown.map(p => `<div class="prod" onclick="openProd=${esc(JSON.stringify(p.id))};draw();window.scrollTo(0,0)">${thumb(p.id)}<div class="grow"><b>${esc(p.name)}</b><div class="mut">${esc(p.id)} · ${esc(p.category || 'Other')}${p.unit ? ' · ' + esc(p.unit) : ''}</div></div>
+      <div style="text-align:right"><b>${money(p.price)}</b><div><span class="pill ${p.available === false ? 'red' : 'ok'}">${p.available === false ? 'Out of stock' : 'In stock'}</span></div></div></div>`).join('') || '<div class="empty">No products. Import your price list CSV.</div>'}
     ${ps.length > shown.length && !q ? `<div class="mut" style="text-align:center;padding:8px">Showing 80 of ${ps.length}. Use the filter to find more.</div>` : ''}</div>`;
+}
+function drawProduct(ps) {
+  const isNew = openProd === 'new';
+  const p = isNew ? { id: 'P' + (ps.length + 1), available: true } : ps.find(x => x.id === openProd);
+  if (!p) { openProd = null; return drawCatalog(); }
+  const f = (k, l, t = 'text', ph = '') => `<label class="f">${l}</label><input type="${t}" id="p_${k}" value="${esc(p[k] ?? '')}" placeholder="${ph}">`;
+  const ph = photoOf(p.id);
+  return `<div class="card"><div class="row"><button class="btn sm ghost" onclick="openProd=null;draw()">← Back</button><b class="grow">${isNew ? 'New product' : esc(p.id)}</b></div></div>
+  ${isNew ? '' : `<div class="card" style="text-align:center">${ph ? `<img src="${esc(ph)}" style="max-width:100%;max-height:300px;border-radius:12px">` : `<div class="empty">📷 No photo yet</div>`}
+    <div class="seg" style="justify-content:center"><button class="btn sm" onclick="call('pickPhoto','${esc(p.id)}')">${ph ? 'Change photo' : '📷 Add photo'}</button>
+    ${ph ? `<button class="btn sm ghost" onclick="sendPhoto('${esc(p.id)}')">📤 Send to customer</button><button class="btn sm red" onclick="if(confirm('Remove this photo?')){call('removePhoto','${esc(p.id)}');PH=null;draw()}">Remove</button>` : ''}</div>
+    <div class="help">“Send to customer” opens WhatsApp with the photo, name and price. Pick the customer's chat and send.</div></div>`}
+  <div class="card">${f('name', 'Name')}${f('id', 'Code', 'text', 'P001')}${f('price', 'Price', 'number')}${f('unit', 'Size / unit', 'text', '4 inch · 250 g')}${f('category', 'Category')}
+    ${f('keywords', 'Keywords (other words customers use)', 'text', 'kachua, kasav')}<label class="f">Description</label><textarea id="p_description">${esc(p.description || '')}</textarea>
+    <label class="row" style="margin-top:10px;gap:8px"><input type="checkbox" id="p_available" ${p.available !== false ? 'checked' : ''}> In stock</label>
+    <div class="seg" style="margin-top:12px"><button class="btn" onclick="saveProd(${esc(JSON.stringify(isNew ? '' : p.id))})">💾 Save</button>${isNew ? '' : `<button class="btn red" onclick="if(confirm('Delete this product?')){call('deleteProduct','${esc(p.id)}');openProd=null;PH=null;draw()}">Delete</button>`}</div></div>`;
+}
+function saveProd(oldId) {
+  const g = k => $('p_' + k).value.trim();
+  const p = { oldId, id: g('id'), name: g('name'), price: Number(g('price') || 0), unit: g('unit'), category: g('category'), keywords: g('keywords'), description: g('description'), available: $('p_available').checked };
+  if (!p.id || !p.name) { toast('Please enter a name and a code'); return; }
+  const r = J(call('saveProduct', JSON.stringify(p))) || {};
+  if (r.error) { toast('❌ ' + r.error); return; }
+  toast('✅ Saved'); openProd = p.id; PH = null; draw();
 }
 function stest() { const r = J(call('searchTest', $('stq').value)) || []; $('stres').innerHTML = r.length ? r.slice(0, 8).map(p => `• ${esc(p.name)} — ${money(p.price)}`).join('<br>') + (r.length > 8 ? `<br>…and ${r.length - 8} more` : '') : 'No match. Add this word to the product\'s Keywords.'; }
 
@@ -296,7 +341,7 @@ function saveSettings(quiet) {
   if (!quiet) { toast('✅ Settings saved'); refresh(); drawNav(); }
 }
 
-window.goBack = () => { if (openChat || openOrder || campEdit) { openChat = openOrder = campEdit = null; draw(); return true; } if (tab !== 'home') { go('home'); return true; } return false; };
+window.goBack = () => { if (openChat || openOrder || campEdit || openProd) { openChat = openOrder = campEdit = openProd = null; draw(); return true; } if (tab !== 'home') { go('home'); return true; } return false; };
 refresh(); draw();
 setInterval(() => { if (['home', 'chats', 'orders'].includes(tab) && !document.hidden) refresh(); }, 5000);
 </script>
