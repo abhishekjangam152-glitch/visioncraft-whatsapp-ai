@@ -48,7 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
-    private static final int PICK_CSV = 1, SAVE_FILE = 2, PICK_BACKUP = 3, PICK_PHOTO = 4, PICK_ZIP = 5;
+    private static final int PICK_CSV = 1, SAVE_FILE = 2, PICK_BACKUP = 3, PICK_PHOTO = 4, PICK_ZIP = 5, PICK_PDF = 6;
     private String pendingPhotoId;
     private WebView web;
     private Core core;
@@ -122,6 +122,12 @@ public class MainActivity extends Activity {
             return true;
         } catch (Throwable t) { return false; }
     }
+    /** Save a bitmap (max 900 px) as JPEG. */
+    static void saveBitmap(Bitmap b, File dest) throws java.io.IOException {
+        float sc = Math.min(1f, 900f / Math.max(b.getWidth(), b.getHeight()));
+        Bitmap out = sc < 1f ? Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * sc), Math.round(b.getHeight() * sc), true) : b;
+        try (FileOutputStream f = new FileOutputStream(dest)) { out.compress(Bitmap.CompressFormat.JPEG, 85, f); }
+    }
     static byte[] readBytes(InputStream in) throws java.io.IOException {
         java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n;
         while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
@@ -145,6 +151,14 @@ public class MainActivity extends Activity {
                 Map<String, Object> r = one("id", id); r.put("ok", ok);
                 event("photo", Json.stringify(r));
             }).start();
+            return;
+        }
+        if (req == PICK_PDF) {
+            if (res != RESULT_OK || data == null) return;
+            List<Uri> uris = new ArrayList<>();
+            if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            else if (data.getData() != null) uris.add(data.getData());
+            new Thread(() -> PdfReader.importAll(this, uris)).start();
             return;
         }
         if (res != RESULT_OK || data == null || data.getData() == null) { pendingExport = null; return; }
@@ -219,6 +233,10 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void removePhoto(String id) { photoFile(id).delete(); }
+        @JavascriptInterface public void importPdf() {
+            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), PICK_PDF));
+        }
         @JavascriptInterface public void importPhotosZip() {
             runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"}), PICK_ZIP));

@@ -23,9 +23,10 @@ jobs:
       - name: Test the bot engine first
         run: |
           mkdir -p /tmp/t
-          javac -encoding UTF-8 -d /tmp/t app/src/main/java/com/visioncraft/waai/engine/*.java test/EngineTest.java
+          javac -encoding UTF-8 -d /tmp/t app/src/main/java/com/visioncraft/waai/engine/*.java test/EngineTest.java test/PdfTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/t EngineTest test/sample-products.csv > /tmp/test.log || (tail -60 /tmp/test.log; exit 1)
           grep -E "✘|PASSED|FAILED" /tmp/test.log
+          java -Xmx1g -Dstdout.encoding=UTF-8 -cp /tmp/t PdfTest test/ssv-chars.json test/sample-products.csv
 
       - name: Android SDK parts (preinstalled on GitHub's Ubuntu runners)
         run: |

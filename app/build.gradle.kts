@@ -37,3 +37,7 @@ android {
     }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
+
+dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")   // reads text + positions from price-list PDFs
+}

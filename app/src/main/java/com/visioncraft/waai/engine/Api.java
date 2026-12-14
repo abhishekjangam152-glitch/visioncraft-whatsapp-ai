@@ -77,6 +77,50 @@ public class Api {
             Map<String, Object> r = new LinkedHashMap<>(); r.put("error", e.getMessage()); return Json.stringify(r);
         }
     }
+    static String norm(String t) { return (t == null ? "" : t).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}.]+", " ").trim(); }
+    /** Same product = same name, same size/unit and same description. */
+    static String key(Map<String, Object> p) {
+        String d = norm(Json.str(p, "description", ""));
+        return norm(Json.str(p, "name", "")) + "|" + norm(Json.str(p, "unit", "")) + "|" + (d.isEmpty() ? "-" : d);
+    }
+    /**
+     * Adds the products of one PDF to the list.
+     * - The same product (name + size + description) already in the list is NOT added again.
+     *   If its price changed in the new PDF, the price is updated instead.
+     * - Different products that only share a short name (different description or price inside the same PDF) are all kept.
+     * photos: filled with [code, page, x0, top, x1, bottom] for the app to cut each photo from the page.
+     */
+    public synchronized Map<String, Object> importPdf(List<PdfImport.Page> pages, String fileName, List<Object[]> photos) {
+        List<PdfImport.Row> rows = PdfImport.rows(pages);
+        String prefix = PdfImport.prefixFor(fileName);
+        List<Map<String, Object>> found = PdfImport.products(rows, prefix, Json.str(st.config, "currency", "₹"));
+        Map<String, List<Map<String, Object>>> have = new HashMap<>(); Set<String> codes = new HashSet<>();
+        for (Object o : st.products) { Map<String, Object> p = (Map<String, Object>) o; have.computeIfAbsent(key(p), x -> new ArrayList<>()).add(p); codes.add(Json.str(p, "id", "").toLowerCase(Locale.ROOT)); }
+        Map<String, Integer> newCount = new HashMap<>();
+        for (Map<String, Object> p : found) newCount.merge(key(p), 1, Integer::sum);
+        Map<String, Set<Double>> batch = new HashMap<>();
+        int added = 0, skipped = 0, updated = 0;
+        for (Map<String, Object> p : found) {
+            PdfImport.Row r = (PdfImport.Row) p.remove("_row");
+            String k = key(p); double price = Json.num(p, "price", 0);
+            if (!batch.computeIfAbsent(k, x -> new HashSet<>()).add(price)) { skipped++; continue; }   // exact repeat inside this PDF
+            List<Map<String, Object>> old = have.getOrDefault(k, Collections.emptyList());
+            boolean same = false; for (Map<String, Object> e : old) if (Math.abs(Json.num(e, "price", 0) - price) < 0.001) same = true;
+            if (same) { skipped++; continue; }                                                        // already in the list
+            if (old.size() == 1 && newCount.get(k) == 1) { old.get(0).put("price", price); updated++; continue; }   // same product, new price
+            String code = Json.str(p, "id", ""), c = code; int n = 0;
+            while (codes.contains(c.toLowerCase(Locale.ROOT))) c = code + (char) ('a' + n++);
+            p.put("id", c); codes.add(c.toLowerCase(Locale.ROOT));
+            st.products.add(p); added++;
+            if (photos != null && r != null && r.img != null) photos.add(new Object[]{c, r.page, r.img[0], r.img[1], r.img[2], r.img[3]});
+        }
+        int kw = en.cat.autoKeywords();
+        st.saveProducts();
+        st.log("📄 " + fileName + ": " + added + " added, " + updated + " prices updated, " + skipped + " already in the list");
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("file", fileName); res.put("rows", rows.size()); res.put("added", added); res.put("updated", updated); res.put("skipped", skipped); res.put("keywords", kw);
+        return res;
+    }
     public synchronized int autoKeywords() { int n = en.cat.autoKeywords(); st.saveProducts(); return n; }
     public synchronized void clearProducts() { st.products.clear(); st.saveProducts(); }
     public synchronized void toggleProduct(String id) { Map<String, Object> p = en.cat.byId(id); if (p != null) { p.put("available", !Json.bool(p, "available", true)); st.saveProducts(); } }

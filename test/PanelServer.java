@@ -61,6 +61,7 @@ public class PanelServer {
             case "testAi": return "EV:aitest:" + api.testAi();
             case "resetTest": api.resetTest(); return "ok";
             case "exportCsv": return "EV:export:{\"name\":\"" + s(a,0) + ".csv\"}";
+            case "importPdf": return "EV:pdf:{\"results\":[{\"file\":\"SSV_Price_List.pdf\",\"rows\":755,\"added\":855,\"updated\":0,\"skipped\":5,\"photos\":812},{\"file\":\"New_Arrivals.pdf\",\"rows\":40,\"added\":12,\"updated\":3,\"skipped\":25,\"photos\":0},{\"file\":\"scan.pdf\",\"error\":\"Encrypted PDF\"}],\"photos\":812}";
             case "getPhotos": return "{\"SSV192\":\"https://placehold.co/300x300/0b5d4e/fbbf24/png?text=Owl\"}";
             case "saveProduct": return api.saveProduct(s(a,0));
             case "deleteProduct": api.deleteProduct(s(a,0)); return "ok";
