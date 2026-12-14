@@ -40,8 +40,27 @@ public final class Core {
     }
     public static synchronized Core get(Context c) { if (inst == null) inst = new Core(c); return inst; }
 
-    /** "📷 Ravi wants photos — tap to send": opens WhatsApp's share screen with the photos ready. */
+    /** Customer typed PHOTO: send the photos by itself (Accessibility on), or show a tap-to-send notification. */
     void photoAlert(String chat, java.util.List<String> ids) {
+        java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<>(); StringBuilder cap = new StringBuilder();
+        String cur = com.visioncraft.waai.engine.Json.str(st.config, "currency", "₹");
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        for (String id : ids) {
+            java.io.File f = new java.io.File(PhotoProvider.dir(app), Engine.safeId(id) + ".jpg");
+            if (!f.exists() || uris.size() >= 30) continue;
+            uris.add(PhotoProvider.uri(f.getName())); sent.add(id);
+            java.util.Map<String, Object> p = en.cat.byId(id);
+            if (p != null) cap.append("• ").append(com.visioncraft.waai.engine.Json.str(p, "name", "")).append(" — ").append(cur)
+                .append(String.format(java.util.Locale.ENGLISH, "%,.0f", com.visioncraft.waai.engine.Json.num(p, "price", 0))).append("\n");
+        }
+        if (uris.isEmpty()) return;
+        String jid = com.visioncraft.waai.engine.Json.str(st.chat(chat), "jid", "");
+        boolean auto = com.visioncraft.waai.engine.Json.bool(st.config, "autoSendPhotos", true)
+            && AutoSendService.send(app, chat, jid.isEmpty() ? null : jid, sent, uris, uris.size() == 1 ? cap.toString().trim() : null);
+        if (!auto) photoNotification(chat, sent);
+    }
+    /** "📷 Ravi wants photos — tap to send": opens WhatsApp's share screen with the photos ready. */
+    void photoNotification(String chat, java.util.List<String> ids) {
         try {
             Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .setAction("waai.SEND_PHOTOS." + System.currentTimeMillis())

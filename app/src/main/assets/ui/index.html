@@ -131,6 +131,7 @@ function drawHome() {
   const steps = [
     [p.listener, 'Allow notification access', 'Lets the app read & reply to WhatsApp messages. <b>Switch greyed out?</b> Tap <b>App info</b> → ⋮ (top right) → <b>Allow restricted settings</b>, then try again.', `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" onclick="call('openNotificationAccess')">Allow</button><button class="btn sm ghost" onclick="call('openAppInfo')">App info</button></div>`],
     [p.battery, 'Turn off battery restrictions', 'So Android never stops the bot in the background.', `<button class="btn sm ghost" onclick="call('openBatterySettings')">Fix</button>`],
+    [p.autosend, 'Auto-send photos (optional)', 'When a customer types PHOTO, the app sends the product photos into their chat by itself (phone must be unlocked). Turn on <b>VisionCraft AI – send product photos</b> under Accessibility → Installed apps.', `<button class="btn sm ghost" onclick="call('openAccessibility')">Allow</button>`],
     [p.alerts, 'Allow alerts', 'Get a phone notification for new orders & urgent chats.', `<button class="btn sm ghost" onclick="call('askAlertPermission')">Allow</button>`],
     [c.businessName && c.businessName !== 'My Business', 'Add your business details', 'Name, timings, address, delivery.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
     [S.aiReady, 'Connect free AI', 'Paste a free Gemini or Groq key to answer questions.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
@@ -323,8 +324,9 @@ function drawSettings() {
       <select id="models" class="hide" style="margin-top:6px" onchange="if(this.value)document.querySelector('[data-k=aiModel]').value=this.value"></select>
       <div class="seg"><button class="btn sm ghost" onclick="saveSettings(true);call('loadModels')">Load models</button><button class="btn sm" onclick="saveSettings(true);toast('Testing…');call('testAi')">Test AI</button></div></div></div>
   <div class="card"><h2>📷 Product photos for customers</h2>
-    <div class="help" style="margin-bottom:6px">WhatsApp's reply button can only send text, so the bot sends a <b>photo link</b>. Put your photos on your website and write the folder address here.</div>
-    ${t('photoBaseUrl', 'Photo web address (folder)', '1. Products → <b>⬇ Export photos (ZIP)</b>. 2. Upload and extract the ZIP into a folder on your website, e.g. <span class="k">public_html/product-photos</span>. 3. Write that folder\'s address here, e.g. <span class="k">https://yourshop.com/product-photos/</span>. The bot then adds “📷 Photo: …/SSV001.jpg” to each product.', 'https://yourshop.com/product-photos/')}</div>
+    <div class="help" style="margin-bottom:6px">Customers type <b>PHOTO</b> to get pictures of the products on their screen.</div>
+    ${sw('autoSendPhotos', 'Send photos automatically', 'When a customer types PHOTO, the app opens their chat and sends the photos itself. Needs the Accessibility permission (Home → Setup).')}
+    ${t('photoBaseUrl', 'Photo web address (folder, optional)', '1. Products → <b>⬇ Export photos (ZIP)</b>. 2. Upload and extract the ZIP into a folder on your website, e.g. <span class="k">public_html/product-photos</span>. 3. Write that folder\'s address here, e.g. <span class="k">https://yourshop.com/product-photos/</span>. The bot then adds “📷 Photo: …/SSV001.jpg” to each product.', 'https://yourshop.com/product-photos/')}</div>
   <div class="card"><h2>💳 Payment after order</h2>
     ${sw('payment.enabled', 'Send payment details after an order')}
     ${t('payment.upiId', 'UPI ID', '', 'shopname@okicici')}${t('payment.payeeName', 'Name on UPI')}

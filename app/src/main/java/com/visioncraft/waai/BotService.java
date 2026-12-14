@@ -13,7 +13,9 @@ import android.service.notification.StatusBarNotification;
 
 import com.visioncraft.waai.engine.Json;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -89,6 +91,8 @@ public class BotService extends NotificationListenerService {
         lastMsgTime.put(title, time);
         if (text.matches("(?i)^\\d+ new messages?$|^checking for new messages.*|^.*messages from \\d+ chats$")) return;
 
+        String jid = jidOf(n, ex, title);
+        if (jid != null) { java.util.Map<String, Object> ch = Core.get(this).st.chat(title); if (!jid.equals(ch.get("jid"))) { ch.put("jid", jid); Core.get(this).st.saveChats(); } }
         String key = title + "|" + text + "|" + time;
         synchronized (seen) { if (seen.containsKey(key)) return; seen.put(key, true); }
         replyActions.put(title, act);
@@ -108,6 +112,24 @@ public class BotService extends NotificationListenerService {
         });
     }
 
+    /** The customer's WhatsApp ID (e.g. 919876543210@s.whatsapp.net) from the notification, if WhatsApp gives it. */
+    static String jidOf(Notification n, Bundle ex, String title) {
+        List<String> c = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 26 && n.getShortcutId() != null) c.add(n.getShortcutId());
+        if (Build.VERSION.SDK_INT >= 28) {
+            java.util.ArrayList<?> people = ex.getParcelableArrayList(Notification.EXTRA_PEOPLE_LIST);
+            if (people != null) for (Object o : people) if (o instanceof android.app.Person) { android.app.Person p = (android.app.Person) o; if (p.getKey() != null) c.add(p.getKey()); if (p.getUri() != null) c.add(p.getUri()); }
+        }
+        c.add(title);
+        for (String s : c) {
+            if (s == null) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{8,15})@(s\\.whatsapp\\.net|c\\.us)").matcher(s);
+            if (m.find()) return m.group(1) + "@s.whatsapp.net";
+            String d = s.replaceAll("^tel:", "");
+            if (d.matches("\\+?[\\d\\s()-]{10,20}")) { d = d.replaceAll("\\D", ""); if (d.length() == 10) d = "91" + d; return d + "@s.whatsapp.net"; }
+        }
+        return null;
+    }
     /** WhatsApp shows media as "📷 Photo", "🎤 Voice message (0:07)" etc. */
     private static String media(String t) {
         if (t.startsWith("📷") || t.matches("(?i)^photo$")) return "[sent a photo] " + t.replaceFirst("^📷\\s*(Photo)?\\s*", "");

@@ -52,6 +52,7 @@ public class Store {
         def(c, "medicalMode", false);
         def(c, "ownerAlerts", true);
         def(c, "photoBaseUrl", "");
+        def(c, "autoSendPhotos", true);
     }
     private static void def(Map<String, Object> m, String k, Object v) { if (!m.containsKey(k) || m.get(k) == null) m.put(k, v); }
 

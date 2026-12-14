@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void deleteProduct(String id) { api.deleteProduct(id); photoFile(id).delete(); }
         @JavascriptInterface public String getState() {
             Map<String, Object> perm = new LinkedHashMap<>();
-            perm.put("listener", listenerOn()); perm.put("battery", batteryOk()); perm.put("alerts", alertsOk());
+            perm.put("listener", listenerOn()); perm.put("battery", batteryOk()); perm.put("alerts", alertsOk()); perm.put("autosend", AutoSendService.enabled(MainActivity.this));
             return api.getState(perm, version());
         }
         @JavascriptInterface public String getChats() { return api.getChats(); }
@@ -417,9 +417,19 @@ public class MainActivity extends Activity {
                 else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             });
         }
+        @JavascriptInterface public void openAccessibility() {
+            runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, "Open \"Installed apps\" → VisionCraft AI → turn ON", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            });
+        }
         @JavascriptInterface public void openAppInfo() {
             runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
         }
+    }
+    static String installedPkg(android.content.Context c) {
+        for (String p : new String[]{"com.whatsapp.w4b", "com.whatsapp"}) { try { c.getPackageManager().getPackageInfo(p, 0); return p; } catch (Exception ignored) {} }
+        return null;
     }
     boolean installed(String pkg) { try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
     @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) { super.onRequestPermissionsResult(rc, p, g); event("refresh", "{}"); }
