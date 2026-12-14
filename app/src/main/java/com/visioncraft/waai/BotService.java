@@ -131,11 +131,12 @@ public class BotService extends NotificationListenerService {
         return null;
     }
     /** WhatsApp shows media as "📷 Photo", "🎤 Voice message (0:07)" etc. */
-    private static String media(String t) {
-        if (t.startsWith("📷") || t.matches("(?i)^photo$")) return "[sent a photo] " + t.replaceFirst("^📷\\s*(Photo)?\\s*", "");
-        if (t.startsWith("🎤") || t.startsWith("🎙") || t.matches("(?i)^(voice message|audio).*")) return "[sent a voice message]";
+    static String media(String t) {
+        // Only WhatsApp's own media labels start with these emojis. A typed word like "Photo" stays a word.
+        if (t.startsWith("📷")) return "[sent a photo] " + t.replaceFirst("^📷\\s*(Photo)?\\s*", "");
+        if (t.startsWith("🎤") || t.startsWith("🎙")) return "[sent a voice message]";
         if (t.startsWith("📄") || t.startsWith("📎")) return "[sent a document]";
-        if (t.startsWith("🎥") || t.matches("(?i)^video.*")) return "[sent a video]";
+        if (t.startsWith("🎥") || t.startsWith("📹")) return "[sent a video]";
         if (t.startsWith("📍")) return "[sent a location] " + t;
         return t;
     }
