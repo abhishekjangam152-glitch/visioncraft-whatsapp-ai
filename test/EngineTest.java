@@ -109,6 +109,9 @@ public class EngineTest {
         check(replies == 4, "loop brake stops the same reply after 4 (" + replies + ")");
         check(alerts.stream().anyMatch(x -> x.contains("Loop stopped")), "owner alerted about the loop");
 
+        st.config.put("businessName", "Vision Craft ");
+        r = say("Mona", "hi"); check(r.contains("*Vision Craft*"), "space after business name doesn't break *bold*");
+        st.config.put("businessName", "Shubh Sanket Vastu");
         // branding: custom texts, bot name, brand kit, branded-APK seed
         Json.map(st.config, "texts").put("fallback", "🙏 Thanks for messaging {business}! We'll get back soon.");
         e.st.chat("Kiran").put("lastFallbackAt", 0L);

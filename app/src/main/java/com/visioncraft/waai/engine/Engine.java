@@ -83,6 +83,7 @@ public class Engine {
                 long last = (long) Json.num(c, "lastFallbackAt", 0);
                 if (System.currentTimeMillis() - last < 10 * 60000L) { st.saveChats(); return null; }   // don't repeat the same message
                 c.put("lastFallbackAt", System.currentTimeMillis());
+                if (!Ai.configured(st.config)) st.log("ℹ️ No AI key in Settings, so " + chatKey + " got the 'team will reply' message");
                 r = txt("fallback") + (cat.live().isEmpty() ? "" : "\n\n🛍️ Type *MENU* to see our products & prices.");
             }
             if (r.contains("[HUMAN]")) {
@@ -125,7 +126,7 @@ public class Engine {
         if (v == Math.rint(v)) return cur + String.format(Locale.ENGLISH, "%,d", (long) v);
         return cur + String.format(Locale.ENGLISH, "%,.2f", v);
     }
-    String biz() { return Json.str(st.config, "businessName", "our shop"); }
+    String biz() { String b = Json.str(st.config, "businessName", "").trim().replaceAll("\\s+", " "); return b.isEmpty() ? "our shop" : b; }
     /** A reply text the owner can change in Settings → Bot messages (empty = the built-in text). */
     public String txt(String k) {
         String v = Json.str(Json.map(st.config, "texts"), k, "").trim();

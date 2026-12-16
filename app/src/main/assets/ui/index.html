@@ -440,7 +440,7 @@ function put(o, k, v) { const p = k.split('.'); let a = o; p.slice(0, -1).forEac
 function saveSettings(quiet) {
   const c = JSON.parse(JSON.stringify(S.config || {}));
   document.querySelectorAll('[data-k]').forEach(e => {
-    let v = e.type === 'checkbox' ? e.checked : e.value;
+    let v = e.type === 'checkbox' ? e.checked : e.tagName === 'TEXTAREA' ? e.value.replace(/\s+$/, '') : e.value.trim();
     if (['replyDelaySeconds', 'pauseMinutes', 'pageSize'].includes(e.dataset.k)) v = Number(v) || 0;
     put(c, e.dataset.k, v);
   });
