@@ -50,7 +50,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
-    private static final int PICK_CSV = 1, SAVE_FILE = 2, PICK_BACKUP = 3, PICK_PHOTO = 4, PICK_ZIP = 5, PICK_PDF = 6;
+    private static final int PICK_CSV = 1, SAVE_FILE = 2, PICK_BACKUP = 3, PICK_PHOTO = 4, PICK_ZIP = 5, PICK_PDF = 6, PICK_LOGO = 7, PICK_BRAND = 8;
     private String pendingPhotoId;
     private boolean pendingZip;
     private WebView web;
@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
                 File f = name == null || name.contains("..") || name.contains("/") ? null : new File(PhotoProvider.dir(MainActivity.this), name);
                 Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache"); h.put("Access-Control-Allow-Origin", "*");
                 try {
-                    if (f != null && f.exists()) return new WebResourceResponse("image/jpeg", null, 200, "OK", h, new java.io.FileInputStream(f));
+                    if (f != null && f.exists()) return new WebResourceResponse(name.endsWith(".png") ? "image/png" : "image/jpeg", null, 200, "OK", h, new java.io.FileInputStream(f));
                 } catch (Exception ignored) {}
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", h, new ByteArrayInputStream(new byte[0]));
             }
@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/ui/index.html");
         setContentView(web);
+        applyBarColor(Json.str(core.st.config, "brandColor", ""));
         handleIntent(getIntent());
     }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handleIntent(i); }
@@ -118,6 +119,36 @@ public class MainActivity extends Activity {
     boolean alertsOk() {
         if (Build.VERSION.SDK_INT >= 33) return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         return getSystemService(NotificationManager.class).areNotificationsEnabled();
+    }
+    String label() { return core.api.appLabel; }
+    /** Status bar in the brand colour (white icons on dark colours, dark icons on light ones). */
+    void applyBarColor(String hex) {
+        runOnUiThread(() -> {
+            try {
+                int c = android.graphics.Color.parseColor(hex.trim());
+                getWindow().setStatusBarColor(c);
+                double lum = (0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c) + 0.114 * android.graphics.Color.blue(c)) / 255;
+                int f = getWindow().getDecorView().getSystemUiVisibility();
+                getWindow().getDecorView().setSystemUiVisibility(lum > 0.7 ? f | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                setTaskDescription(new android.app.ActivityManager.TaskDescription(label(), null, c));
+            } catch (Exception ignored) { }
+        });
+    }
+    /** Logo: keep transparency, max 512 px, saved as PNG. */
+    boolean saveLogo(byte[] bytes) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+            if (o.outWidth <= 0) return false;
+            int sample = 1; while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 512) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = sample;
+            Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o2);
+            if (b == null) return false;
+            float sc = Math.min(1f, 512f / Math.max(b.getWidth(), b.getHeight()));
+            Bitmap out = sc < 1f ? Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * sc), Math.round(b.getHeight() * sc), true) : b;
+            try (FileOutputStream f = new FileOutputStream(core.api.logoFile())) { out.compress(Bitmap.CompressFormat.PNG, 100, f); }
+            return true;
+        } catch (Throwable t) { return false; }
     }
     String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "1.0"; } }
 
@@ -179,6 +210,16 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
+        if (req == PICK_LOGO) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri picked = data.getData();
+            new Thread(() -> {
+                boolean ok = false;
+                try (InputStream in = getContentResolver().openInputStream(picked)) { ok = saveLogo(readBytes(in)); } catch (Exception ignored) {}
+                event("logo", Json.stringify(one("ok", ok)));
+            }).start();
+            return;
+        }
         if (req == PICK_PDF) {
             if (res != RESULT_OK || data == null) return;
             List<Uri> uris = new ArrayList<>();
@@ -213,7 +254,13 @@ public class MainActivity extends Activity {
         }
         new Thread(() -> {
             try {
-                if (req == PICK_CSV || req == PICK_BACKUP) {
+                if (req == PICK_BRAND) {
+                    String text;
+                    try (InputStream in = getContentResolver().openInputStream(uri)) { text = Store.readAll(in); }
+                    String r = core.api.importBrand(text);
+                    applyBarColor(Json.str(core.st.config, "brandColor", ""));
+                    event("brand", r);
+                } else if (req == PICK_CSV || req == PICK_BACKUP) {
                     String text;
                     try (InputStream in = getContentResolver().openInputStream(uri)) { text = Store.readAll(in); }
                     if (req == PICK_CSV) event("import", core.api.importProductsCsv(text));
@@ -271,6 +318,19 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void removePhoto(String id) { photoFile(id).delete(); }
+        // ---------- branding ----------
+        @JavascriptInterface public void pickLogo() {
+            runOnUiThread(() -> startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Choose your logo"), PICK_LOGO));
+        }
+        @JavascriptInterface public void removeLogo() { core.api.logoFile().delete(); }
+        @JavascriptInterface public void setBarColor(String hex) { applyBarColor(hex); }
+        @JavascriptInterface public void exportBrand() {
+            String n = Json.str(core.st.config, "businessName", "brand").replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
+            saveAs((n.isEmpty() ? "brand" : n) + "-brand-kit.json", "application/json", api.exportBrand());
+        }
+        @JavascriptInterface public void importBrand() {
+            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BRAND));
+        }
         /** All product photos in one ZIP (SSV001.jpg …) to upload to a website folder. */
         @JavascriptInterface public void exportPhotosZip() {
             pendingZip = true; pendingExportName = "product-photos.zip";
@@ -343,7 +403,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getOrders() { return api.getOrders(); }
         @JavascriptInterface public String getProducts() { return api.getProducts(); }
         @JavascriptInterface public String getHealth() { return api.getHealth(); }
-        @JavascriptInterface public void saveConfig(String j) { api.saveConfig(j); }
+        @JavascriptInterface public void saveConfig(String j) { api.saveConfig(j); applyBarColor(Json.str(core.st.config, "brandColor", "")); }
         @JavascriptInterface public void setBotEnabled(boolean on) { api.setBotEnabled(on); }
         @JavascriptInterface public void setChatPaused(String k, boolean p) { api.setChatPaused(k, p); }
         @JavascriptInterface public String setOrderStatus(String id, String status, boolean notify) {
@@ -397,7 +457,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openNotificationAccess() {
             runOnUiThread(() -> {
-                Toast.makeText(MainActivity.this, "Find \"VisionCraft AI\" and turn it ON", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Find \"" + label() + "\" and turn it ON", Toast.LENGTH_LONG).show();
                 try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
                 catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
             });
@@ -419,7 +479,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openAccessibility() {
             runOnUiThread(() -> {
-                Toast.makeText(MainActivity.this, "Open \"Installed apps\" → VisionCraft AI → turn ON", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Open \"Installed apps\" → " + label() + " → turn ON", Toast.LENGTH_LONG).show();
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             });
         }

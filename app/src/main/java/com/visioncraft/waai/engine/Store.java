@@ -28,6 +28,17 @@ public class Store {
         log = listOf(read("log.json"));
     }
 
+    /** Built-in reply texts; the owner can change each one in Settings → Bot messages. */
+    public static final Map<String, Object> TEXTS = new LinkedHashMap<>();
+    static {
+        TEXTS.put("fallback", "🙏 Thank you for your message! Our team will reply to you shortly.");
+        TEXTS.put("orderPlaced", "✅ *Order placed!* We'll confirm it shortly.");
+        TEXTS.put("paymentThanks", "🙏 Thank you! We received your payment screenshot for order *{order}*. We'll verify it and confirm shortly.");
+        TEXTS.put("photoThanks", "🙏 Thank you! Our team will check it and reply to you shortly.");
+        TEXTS.put("voice", "🙏 Sorry, I can't listen to voice messages. Please *type* your question and I'll reply right away.");
+        TEXTS.put("noPhotos", "🙏 Sorry, we don't have photos of these products yet. Our team can help, just ask!");
+    }
+
     public static void applyDefaults(Map<String, Object> c) {
         def(c, "botEnabled", true);
         def(c, "businessName", "My Business");
@@ -53,6 +64,16 @@ public class Store {
         def(c, "ownerAlerts", true);
         def(c, "photoBaseUrl", "");
         def(c, "autoSendPhotos", true);
+        // look & branding (inside the app; the launcher name/icon come from the branded APK build)
+        def(c, "appTitle", "");                   // header title; empty = business name
+        def(c, "tagline", "");                    // header subtitle; empty = bot status
+        def(c, "brandColor", "#0B5D4E");
+        def(c, "accentColor", "#FBBF24");
+        def(c, "botName", "");                    // the assistant's own name, e.g. "Riya"
+        def(c, "businessType", "");
+        def(c, "poweredBy", "Powered by VisionCraft");
+        Map<String, Object> tx = Json.map(c, "texts");
+        for (Map.Entry<String, Object> e : TEXTS.entrySet()) def(tx, e.getKey(), e.getValue());
     }
     private static void def(Map<String, Object> m, String k, Object v) { if (!m.containsKey(k) || m.get(k) == null) m.put(k, v); }
 

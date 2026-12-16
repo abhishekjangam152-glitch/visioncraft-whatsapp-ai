@@ -83,7 +83,7 @@ public class Engine {
                 long last = (long) Json.num(c, "lastFallbackAt", 0);
                 if (System.currentTimeMillis() - last < 10 * 60000L) { st.saveChats(); return null; }   // don't repeat the same message
                 c.put("lastFallbackAt", System.currentTimeMillis());
-                r = "🙏 Thank you for your message! Our team will reply to you shortly." + (cat.live().isEmpty() ? "" : "\n\n🛍️ Type *MENU* to see our products & prices.");
+                r = txt("fallback") + (cat.live().isEmpty() ? "" : "\n\n🛍️ Type *MENU* to see our products & prices.");
             }
             if (r.contains("[HUMAN]")) {
                 r = r.replace("[HUMAN]", "").trim();
@@ -126,6 +126,12 @@ public class Engine {
         return cur + String.format(Locale.ENGLISH, "%,.2f", v);
     }
     String biz() { return Json.str(st.config, "businessName", "our shop"); }
+    /** A reply text the owner can change in Settings → Bot messages (empty = the built-in text). */
+    public String txt(String k) {
+        String v = Json.str(Json.map(st.config, "texts"), k, "").trim();
+        if (v.isEmpty()) v = String.valueOf(Store.TEXTS.getOrDefault(k, ""));
+        return v.replace("{business}", biz());
+    }
     int pageSize() { return Math.max(4, (int) Json.num(st.config, "pageSize", 10)); }
     static String when(long t) { return new SimpleDateFormat("d MMM, h:mm a", Locale.ENGLISH).format(new Date(t)); }
 
@@ -193,13 +199,13 @@ public class Engine {
             if (po != null) {
                 Json.map(po, "payment").put("status", "Screenshot received");
                 alert("💳 Payment screenshot", key + " sent a screenshot for " + Json.str(po, "id", "") + " (" + money(Json.num(po, "total", 0)) + "). Check it in WhatsApp.");
-                return "🙏 Thank you! We received your payment screenshot for order *" + Json.str(po, "id", "") + "*. We'll verify it and confirm shortly.";
+                return txt("paymentThanks").replace("{order}", Json.str(po, "id", ""));
             }
             alert("📷 Customer sent a photo/file", key);
-            return "🙏 Thank you! Our team will check it and reply to you shortly.";
+            return txt("photoThanks");
         }
         if (PHOTO.matcher(low).matches()) return photos(key, c);
-        if (low.startsWith("[sent a voice")) return "🙏 Sorry, I can't listen to voice messages. Please *type* your question and I'll reply right away." + (cat.live().isEmpty() ? "" : "\nType *MENU* to see products & prices.");
+        if (low.startsWith("[sent a voice")) return txt("voice") + (cat.live().isEmpty() ? "" : "\nType *MENU* to see products & prices.");
         if (GREET.matcher(low).matches()) { c.remove("flow"); c.remove("view"); return welcome(key); }
         if (REGISTER.matcher(low).matches() && (!upcomingCamps().isEmpty() || Json.bool(st.config, "medicalMode", false))) return startCamp(c);
         if (MY_TOKEN.matcher(low).matches()) return myTokens(key);
@@ -289,7 +295,7 @@ public class Engine {
         List<String> ids = new ArrayList<>();
         for (String id : viewing(c)) if (hasPhoto.test(id) || !photoLinkOf(id).isEmpty()) ids.add(id);
         if (viewing(c).isEmpty()) return "📷 Which product would you like to see? Type *MENU*, choose a product, then type *PHOTO*.";
-        if (ids.isEmpty()) return "🙏 Sorry, we don't have photos of these products yet. Our team can help, just ask!";
+        if (ids.isEmpty()) return txt("noPhotos");
         List<String> withApp = new ArrayList<>(); for (String id : ids) if (hasPhoto.test(id)) withApp.add(id);
         if (!withApp.isEmpty()) { photoRequest.accept(key, withApp); st.log("📷 " + key + " asked for " + withApp.size() + " photo(s)"); }
         StringBuilder t = new StringBuilder();
@@ -446,7 +452,7 @@ public class Engine {
         if (Json.bool(pay, "enabled", false)) { Map<String, Object> pm = new LinkedHashMap<>(); pm.put("status", "Pending"); o.put("payment", pm); }
         st.orders.add(o);
         alert("🛒 New order " + id, Json.str(o, "customer", "") + " (" + key + "): " + Json.str(p, "name", "") + " × " + q + " = " + money(Json.num(o, "total", 0)));
-        return orderCard(o, "✅ *Order placed!* We'll confirm it shortly.") + paymentText(o);
+        return orderCard(o, txt("orderPlaced")) + paymentText(o);
     }
     public String paymentText(Map<String, Object> o) {
         Map<String, Object> pay = Json.map(st.config, "payment");
@@ -642,9 +648,11 @@ public class Engine {
         while (!out.isEmpty() && !out.get(0)[0].equals("user")) out.remove(0);   // Gemini wants the user first
         return out;
     }
-    String systemPrompt(String text) {
+    public String systemPrompt(String text) {
         StringBuilder s = new StringBuilder();
-        s.append("You are the friendly WhatsApp assistant of \"").append(biz()).append("\".\n");
+        String bot = Json.str(st.config, "botName", "").trim();
+        s.append("You are ").append(bot.isEmpty() ? "the friendly WhatsApp assistant" : bot + ", the friendly WhatsApp assistant").append(" of \"").append(biz()).append("\".\n");
+        if (!bot.isEmpty()) s.append("If asked your name, say you are ").append(bot).append(", the assistant of ").append(biz()).append(".\n");
         s.append("Reply in the same language and style as the customer (English, Hindi, Marathi or Hinglish). Keep replies short: at most 5 short lines. Use WhatsApp formatting (*bold*). No markdown headings or tables.\n\n");
         s.append("BUSINESS INFORMATION (the only facts you may use):\n").append(Json.str(st.config, "businessInfo", "")).append("\n");
         String dn = Json.str(st.config, "deliveryNote", ""); if (!dn.isEmpty()) s.append("Delivery: ").append(dn).append("\n");

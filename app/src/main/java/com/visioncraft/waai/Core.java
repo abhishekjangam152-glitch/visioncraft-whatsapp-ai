@@ -30,6 +30,10 @@ public final class Core {
         ai = new Ai();
         en = new Engine(st, ai, this::alert);
         api = new Api(st, en, ai);
+        PhotoProvider.AUTH = app.getPackageName() + ".photos";
+        api.appLabel = label(app);
+        try (java.io.InputStream in = app.getAssets().open("brand.json")) { api.seedBrand(Store.readAll(in)); }
+        catch (Exception ignored) { /* the standard VisionCraft build has no brand file */ }
         en.hasPhoto = id -> new java.io.File(PhotoProvider.dir(app), Engine.safeId(id) + ".jpg").exists();
         en.photoRequest = this::photoAlert;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -38,6 +42,7 @@ public final class Core {
             app.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
     }
+    static String label(Context c) { try { return String.valueOf(c.getApplicationInfo().loadLabel(c.getPackageManager())); } catch (Exception e) { return "WhatsApp AI"; } }
     public static synchronized Core get(Context c) { if (inst == null) inst = new Core(c); return inst; }
 
     /** Customer typed PHOTO: send the photos by itself (Accessibility on), or show a tap-to-send notification. */

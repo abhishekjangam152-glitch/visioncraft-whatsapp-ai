@@ -8,8 +8,15 @@
 :root{--g:#0b5d4e;--g2:#0f766e;--gd:#063f35;--am:#f59e0b;--am2:#fbbf24;--bg:#f3f6f5;--card:#fff;--tx:#10241f;--mut:#5b6f6a;--ln:#dfe7e4;--red:#dc2626;--ok:#16a34a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:14px 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-header .logo{width:36px;height:36px;border-radius:10px;background:var(--am2);color:var(--gd);display:grid;place-items:center;font-weight:800;font-size:18px}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:var(--hdtx,#fff);padding:14px 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header .logo{width:38px;height:38px;border-radius:10px;background:var(--am2);color:var(--gd);display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;overflow:hidden}
+header .logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+.logobox{width:84px;height:84px;border-radius:18px;border:1px dashed var(--ln);display:grid;place-items:center;overflow:hidden;background:#f6faf9;flex:none;font-weight:800;font-size:26px;color:var(--g)}
+.logobox img{width:100%;height:100%;object-fit:contain}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=color]{width:100%;height:44px;border:1px solid var(--ln);border-radius:10px;padding:3px;background:#fff}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.swatches button{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--ln)}
 header h1{font-size:17px;margin:0;line-height:1.2}
 header small{display:block;font-size:12px;opacity:.8;font-weight:400}
 header .sw{margin-left:auto}
@@ -24,7 +31,7 @@ nav button.on{color:var(--g);font-weight:700}
 .row>.grow{flex:1;min-width:0}
 .mut{color:var(--mut);font-size:13px}
 .btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;background:var(--g);color:#fff}
-.btn.am{background:var(--am2);color:#3b2a00}.btn.ghost{background:#e9f2ef;color:var(--g)}.btn.red{background:#fee2e2;color:var(--red)}
+.btn.am{background:var(--am2);color:var(--amtx,#3b2a00)}.btn.ghost{background:#e9f2ef;color:var(--g)}.btn.red{background:#fee2e2;color:var(--red)}
 .btn.sm{padding:7px 11px;font-size:13px;border-radius:10px}
 .btn.wide{width:100%}
 .btn:disabled{opacity:.5}
@@ -71,7 +78,7 @@ details summary{cursor:pointer;font-weight:700;padding:4px 0}
 </head>
 <body>
 <header>
-  <div class="logo">AI</div>
+  <div class="logo" id="hlogo">AI</div>
   <div><h1 id="hname">WhatsApp AI</h1><small id="hsub">Auto-reply assistant</small></div>
   <label class="toggle sw" title="Bot on/off"><input type="checkbox" id="botOn" onchange="setBot(this.checked)"><span></span></label>
 </header>
@@ -107,6 +114,8 @@ window.onNative = (ev, data) => {
   else if (ev === 'aitest') toast(d.error ? '❌ ' + d.error : '✅ AI works: ' + d.reply.slice(0, 80));
   else if (ev === 'refresh') refresh();
   else if (ev === 'photo') { PH = null; toast(d.ok ? '✅ Photo saved' : '❌ Could not read that photo'); if (tab === 'catalog') draw(); }
+  else if (ev === 'logo') { toast(d.ok ? '✅ Logo saved' : '❌ Could not read that picture'); refresh(); if (tab === 'settings') draw(); }
+  else if (ev === 'brand') { toast(d.error ? '❌ ' + d.error : '✅ Brand kit applied'); refresh(); if (tab === 'settings') draw(); }
   else if (ev === 'pdfProgress') toast(`📄 Reading ${d.file} (${d.n} of ${d.of})…`);
   else if (ev === 'pdf') { PH = null; lastPdf = d; toast('✅ PDF import finished'); if (tab === 'catalog') draw(); }
   else if (ev === 'photosProgress') toast(`Adding photos… ${d.count}`);
@@ -120,7 +129,27 @@ function drawNav() {
     `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
 }
 function go(t) { tab = t; openChat = null; openOrder = null; campEdit = null; openProd = null; draw(); window.scrollTo(0, 0); }
-function refresh() { S = J(call('getState')) || S; $('botOn').checked = !!S.config?.botEnabled; $('hname').textContent = S.config?.businessName || 'WhatsApp AI'; $('hsub').textContent = S.config?.botEnabled ? (S.perm?.listener ? '🟢 Replying on WhatsApp' : '⚠️ Needs notification access') : '⏸ Bot is OFF'; drawNav(); if (!['settings'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) draw(); }
+// ---------------- BRANDING (colours, logo, names)
+const hexOk = h => /^#[0-9a-f]{6}$/i.test(String(h || '').trim());
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const ch = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return '#' + ch.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+function applyTheme(c) {
+  const r = document.documentElement.style, g = hexOk(c.brandColor) ? c.brandColor : '#0b5d4e', a = hexOk(c.accentColor) ? c.accentColor : '#fbbf24';
+  r.setProperty('--g', g); r.setProperty('--g2', shade(g, .15)); r.setProperty('--gd', shade(g, -.35)); r.setProperty('--am2', a); r.setProperty('--am', shade(a, -.1));
+  r.setProperty('--hdtx', lum(g) > .7 ? '#10241f' : '#fff'); r.setProperty('--amtx', lum(a) > .55 ? '#2b2000' : '#fff');
+}
+const appTitle = () => S.config?.appTitle || S.config?.businessName || S.appLabel || 'WhatsApp AI';
+const initials = t => String(t || 'AI').split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
+function drawHeader() {
+  const c = S.config || {};
+  applyTheme(c);
+  $('hlogo').innerHTML = S.logo ? `<img src="${esc(S.logo)}" alt="">` : esc(initials(appTitle()));
+  $('hname').textContent = appTitle();
+  const status = c.botEnabled ? (S.perm?.listener ? '🟢 Replying on WhatsApp' : '⚠️ Needs notification access') : '⏸ Bot is OFF';
+  $('hsub').textContent = c.tagline ? c.tagline + ' · ' + status.replace(/ on WhatsApp| notification access/, '') : status;
+  document.title = appTitle();
+}
+function refresh() { S = J(call('getState')) || S; $('botOn').checked = !!S.config?.botEnabled; drawHeader(); drawNav(); if (!['settings'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) draw(); }
 function setBot(on) { call('setBotEnabled', on); toast(on ? '✅ Bot is ON' : '⏸ Bot paused for everyone'); refresh(); }
 function draw() { drawNav(); const f = { home: drawHome, chats: drawChats, orders: drawOrders, catalog: drawCatalog, camps: drawCamps, settings: drawSettings }[tab]; $('main').innerHTML = f(); if (tab === 'home') drawTest(); if (tab === 'chats' && openChat) { const b = $('bubs'); if (b) b.scrollTop = b.scrollHeight; } }
 
@@ -131,7 +160,7 @@ function drawHome() {
   const steps = [
     [p.listener, 'Allow notification access', 'Lets the app read & reply to WhatsApp messages. <b>Switch greyed out?</b> Tap <b>App info</b> → ⋮ (top right) → <b>Allow restricted settings</b>, then try again.', `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" onclick="call('openNotificationAccess')">Allow</button><button class="btn sm ghost" onclick="call('openAppInfo')">App info</button></div>`],
     [p.battery, 'Turn off battery restrictions', 'So Android never stops the bot in the background.', `<button class="btn sm ghost" onclick="call('openBatterySettings')">Fix</button>`],
-    [p.autosend, 'Auto-send photos (optional)', 'When a customer types PHOTO, the app sends the product photos into their chat by itself (phone must be unlocked). Turn on <b>VisionCraft AI – send product photos</b> under Accessibility → Installed apps.', `<button class="btn sm ghost" onclick="call('openAccessibility')">Allow</button>`],
+    [p.autosend, 'Auto-send photos (optional)', `When a customer types PHOTO, the app sends the product photos into their chat by itself (phone must be unlocked). Turn on <b>${esc(S.appLabel || 'this app')} – send product photos</b> under Accessibility → Installed apps.`, `<button class="btn sm ghost" onclick="call('openAccessibility')">Allow</button>`],
     [p.alerts, 'Allow alerts', 'Get a phone notification for new orders & urgent chats.', `<button class="btn sm ghost" onclick="call('askAlertPermission')">Allow</button>`],
     [c.businessName && c.businessName !== 'My Business', 'Add your business details', 'Name, timings, address, delivery.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
     [S.aiReady, 'Connect free AI', 'Paste a free Gemini or Groq key to answer questions.', `<button class="btn sm ghost" onclick="go('settings')">Open</button>`],
@@ -152,7 +181,7 @@ function drawHome() {
     <div class="seg">${['hi', 'menu', 'register', 'status'].map(x => `<button class="btn sm ghost" onclick="sendTest('${x}')">${x}</button>`).join('')}<button class="btn sm ghost" onclick="testLog=[];call('resetTest');drawTest()">Clear</button></div>
   </div>
   <div class="card"><h2>📜 Activity</h2>${(S.log || []).slice(-12).reverse().map(l => `<div class="mut ell" style="padding:3px 0">${esc(l)}</div>`).join('') || '<div class="empty">No activity yet</div>'}</div>
-  <div class="mut" style="text-align:center;padding:8px">VisionCraft WhatsApp AI · v${esc(S.version || '1.0')}</div>`;
+  <div class="mut" style="text-align:center;padding:8px">${esc(S.appLabel || 'WhatsApp AI')} · v${esc(S.version || '1.0')}${S.config?.poweredBy ? ' · ' + esc(S.config.poweredBy) : ''}</div>`;
 }
 function sendTest(t) { const i = $('testin'); t = t || i.value.trim(); if (!t) return; i.value = ''; testLog.push({ r: 'u', t }); testLog.push({ r: 'a', t: '…' }); drawTest(); call('testMessage', t); }
 function drawTest() {
@@ -306,7 +335,24 @@ function drawSettings() {
   const t = (k, l, help = '', ph = '') => `<label class="f">${l}</label><input type="text" data-k="${k}" value="${esc(get(c, k))}" placeholder="${esc(ph)}">${help ? `<div class="help">${help}</div>` : ''}`;
   const ta = (k, l, help = '') => `<label class="f">${l}</label><textarea data-k="${k}">${esc(get(c, k))}</textarea>${help ? `<div class="help">${help}</div>` : ''}`;
   const sw = (k, l, help = '') => `<div class="chk"><div class="grow"><b>${l}</b>${help ? `<div class="mut">${help}</div>` : ''}</div><label class="toggle"><input type="checkbox" data-k="${k}" ${get(c, k) ? 'checked' : ''}><span></span></label></div>`;
-  return `<div class="card"><h2>🏪 Business</h2>
+  const col = (k, l, sw) => `<div><label class="f">${l}</label><input type="color" data-k="${k}" value="${esc(hexOk(c[k]) ? c[k] : '#0b5d4e')}" oninput="previewTheme()">
+    <div class="swatches">${sw.map(h => `<button style="background:${h}" onclick="pickColor('${k}','${h}')" aria-label="${h}"></button>`).join('')}</div></div>`;
+  return `<div class="card"><h2>🎨 Branding & look</h2>
+    <div class="row"><div class="logobox">${S.logo ? `<img src="${esc(S.logo)}" alt="logo">` : esc(initials(appTitle()))}</div>
+      <div class="grow"><b>Logo</b><div class="mut">Shown at the top of the app. A square PNG looks best.</div>
+      <div class="seg"><button class="btn sm" onclick="saveSettings(true);call('pickLogo')">${S.logo ? 'Change logo' : 'Add logo'}</button>${S.logo ? `<button class="btn sm red" onclick="saveSettings(true);call('removeLogo');refresh();draw()">Remove</button>` : ''}</div></div></div>
+    ${t('appTitle', 'App title (top of the screen)', 'Empty = your business name.', c.businessName || '')}
+    ${t('tagline', 'Tagline (optional)', '', 'e.g. Your Vastu partner')}
+    <div class="colors">${col('brandColor', 'Main colour', ['#0B5D4E', '#1D4ED8', '#7C3AED', '#BE123C', '#C2410C', '#111827'])}${col('accentColor', 'Button colour', ['#FBBF24', '#F97316', '#22C55E', '#38BDF8', '#F472B6', '#FFFFFF'])}</div>
+    ${t('botName', 'Assistant name (optional)', 'The AI introduces itself with this name, e.g. <b>Riya</b> or <b>SSV Assistant</b>.')}
+    ${t('poweredBy', 'Footer text', 'Shown at the bottom of Home. Empty = hidden.')}
+    <div class="help" style="margin-top:10px">📱 The <b>name and icon on the phone's home screen</b> come from the APK. For a client's own app name and icon, make a branded APK (see the README "Branded app for a client").</div>
+  </div>
+  <div class="card"><h2>🧩 Business type</h2>
+    <div class="help" style="margin-bottom:6px">Pick a type to fill a ready-made welcome message, business info, hand-off words and options. You can change everything after.</div>
+    <select id="btype">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${c.businessType === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+    <div class="seg"><button class="btn sm ghost" onclick="applyPreset()">Fill from this type</button></div></div>
+  <div class="card"><h2>🏪 Business</h2>
     ${t('businessName', 'Business name')}
     ${ta('businessInfo', 'About the business (the AI answers only from this)', 'Write timings, address, delivery areas & charges, return policy, contact number, services. The more you write, the better the answers.')}
     ${ta('welcomeMessage', 'Welcome message (sent when someone says hi)', 'You can use {name}, {business} and {example}.')}
@@ -332,6 +378,14 @@ function drawSettings() {
     ${t('payment.upiId', 'UPI ID', '', 'shopname@okicici')}${t('payment.payeeName', 'Name on UPI')}
     <details><summary>Bank account (optional)</summary>${t('payment.accountName', 'Account name')}${t('payment.accountNumber', 'Account number')}${t('payment.ifsc', 'IFSC')}${t('payment.bankName', 'Bank name')}</details>
     ${t('payment.note', 'Note after payment details')}</div>
+  <div class="card"><h2>✍️ Bot messages</h2>
+    <div class="help" style="margin-bottom:4px">Change any reply the bot sends. Leave a box empty to use the built-in text. <span class="k">{business}</span> = your business name.</div>
+    ${ta('texts.fallback', 'When the bot can\'t answer (or no AI)')}
+    ${ta('texts.orderPlaced', 'Order placed (first line)')}
+    ${ta('texts.paymentThanks', 'Payment screenshot received', '<span class="k">{order}</span> = order number.')}
+    ${ta('texts.photoThanks', 'Customer sent a photo')}
+    ${ta('texts.voice', 'Customer sent a voice note')}
+    ${ta('texts.noPhotos', 'No product photos yet')}</div>
   <div class="card"><h2>🧠 Behaviour</h2>
     ${sw('ordersEnabled', 'Take orders on WhatsApp', 'Customers order by replying with a quantity.')}
     ${sw('medicalMode', 'Medical / health camp mode', 'Adds the Camps tab, REGISTER flow, emergency replies (108/112) and medical safety rules.')}
@@ -343,7 +397,43 @@ function drawSettings() {
     ${t('ignoreNames', 'Never reply to these contacts', 'Exact names as shown in WhatsApp, comma separated (family, staff…).')}
     ${t('pageSize', 'Products per page')}</div>
   <div class="savebar"><button class="btn am wide" onclick="saveSettings()">💾 Save settings</button></div>
-  <div class="card" style="margin-top:12px"><h2>📦 Backup</h2><div class="seg"><button class="btn sm ghost" onclick="call('exportBackup')">⬇ Save backup</button><button class="btn sm ghost" onclick="call('importBackup')">⬆ Restore backup</button></div><div class="help">Backup has settings, products, orders, chats and camps. Use it to move to a new phone.</div></div>`;
+  <div class="card" style="margin-top:12px"><h2>📦 Backup</h2><div class="seg"><button class="btn sm ghost" onclick="call('exportBackup')">⬇ Save backup</button><button class="btn sm ghost" onclick="call('importBackup')">⬆ Restore backup</button></div><div class="help">Backup has settings, products, orders, chats and camps. Use it to move to a new phone.</div>
+    <div class="seg" style="margin-top:10px"><button class="btn sm ghost" onclick="saveSettings(true);call('exportBrand')">⬇ Save brand kit</button><button class="btn sm ghost" onclick="call('importBrand')">⬆ Load brand kit</button></div>
+    <div class="help">A brand kit has only the look and words: logo, colours, names, business info, messages and payment details. No AI key, products or customers. Use it to set up the same brand on another phone.</div></div>`;
+}
+function previewTheme() { const c = { ...S.config }; document.querySelectorAll('input[type=color][data-k]').forEach(e => c[e.dataset.k] = e.value); applyTheme(c); }
+function pickColor(k, h) { const e = document.querySelector(`input[type=color][data-k="${k}"]`); if (e) { e.value = h.toLowerCase(); previewTheme(); } }
+const PRESETS = {
+  '': { label: '— choose —' },
+  shop: { label: '🛍️ Shop / retail / wholesale', orders: true, info: 'We sell: (write your main products)\nTimings: 10 am to 9 pm, Monday to Saturday\nAddress: (shop address)\nDelivery: (areas and charges)\nPayment: UPI, cash on delivery\nReturns: (return / exchange policy)\nContact: (phone number)',
+    welcome: '🙏 Namaste {name}! Welcome to *{business}*.\n\n🛍️ Type *MENU* to see our products & prices\n🔎 Or type a product name, e.g. *{example}*\n💬 Or just ask your question!', handoff: 'agent, owner, call me, baat karni hai, human' },
+  food: { label: '🍽️ Restaurant / cafe / cloud kitchen', orders: true, info: 'Cuisine: (veg / non-veg, specialities)\nOpen: 11 am to 11 pm, all days\nAddress: (address)\nHome delivery: (areas, minimum order, charges, time)\nTable booking: (yes/no, how)\nPayment: UPI, cash',
+    welcome: '😋 Hi {name}! Welcome to *{business}*.\n\n📋 Type *MENU* to see today\'s menu & prices\n🛵 Order on WhatsApp: pick items and reply with the quantity\n💬 Ask about table booking or delivery anytime!', handoff: 'manager, call me, complaint, human, table booking' },
+  clinic: { label: '🩺 Clinic / doctor / diagnostics', orders: false, medical: true, info: 'Doctor(s): (name, qualification)\nOPD timings: (days and times)\nAddress: (clinic address)\nAppointments: (how to book, fees)\nServices: (tests, treatments)\nEmergency: call 108 / 112',
+    welcome: '🙏 Hello {name}, welcome to *{business}*.\n\n🗓️ Ask about OPD timings or appointments\n🧾 Ask about tests & fees\n🚑 For emergencies call *108* / *112*', handoff: 'doctor, appointment, call me, urgent, human' },
+  salon: { label: '💇 Salon / spa / beauty', orders: false, info: 'Services & prices: (hair, skin, nails, spa)\nTimings: 10 am to 9 pm, closed on (day)\nAddress: (address)\nAppointments: (how to book)\nOffers: (current offers)',
+    welcome: '✨ Hi {name}! Welcome to *{business}*.\n\n💇 Type *MENU* for services & prices\n🗓️ Tell us the service and time you want to book\n💬 Ask anything!', handoff: 'book, appointment, call me, human' },
+  web: { label: '💻 Web / IT / digital agency (like VisionCraft)', orders: false, info: 'Services: websites, e-commerce stores, mobile apps, WhatsApp AI chatbots, SEO, social media marketing\nPackages: (starting prices)\nWork samples: (portfolio link)\nTimings: 10 am to 7 pm, Monday to Saturday\nOffice: (address)\nFree consultation: (how to book a call)',
+    welcome: '👋 Hi {name}! Thanks for contacting *{business}*.\n\n💻 Websites · 📱 Apps · 🤖 WhatsApp AI · 📈 Digital marketing\n\nTell us what you need, or type *MENU* for our packages. We\'ll get back with a free quote!', handoff: 'quote, call me, meeting, talk to team, human' },
+  vastu: { label: '🔮 Vastu / astrology / spiritual', orders: true, info: 'Services: Vastu consultation, horoscope / kundali, gemstones, yantras, remedies\nConsultation fees: (fees)\nTimings: (days and times)\nAddress: (address)\nOnline consultation: (yes/no, how)',
+    welcome: '🙏 Namaste {name}! Welcome to *{business}*.\n\n🔮 Ask about Vastu or astrology consultation\n🛍️ Type *MENU* for remedies & products\n💬 Or just ask your question!', handoff: 'consultation, appointment, call me, guruji, human' },
+  classes: { label: '🎓 Coaching / classes / school', orders: false, info: 'Courses: (courses, classes, subjects)\nBatches & timings: (batches)\nFees: (fees)\nAddress: (address)\nDemo class: (how to book)\nAdmissions: (dates, documents)',
+    welcome: '📚 Hi {name}! Welcome to *{business}*.\n\n🎓 Ask about courses, batches and fees\n🗓️ Book a free demo class\n💬 Ask anything!', handoff: 'admission, counsellor, call me, human' },
+  service: { label: '🔧 Home services / repairs / other', orders: false, info: 'Services: (what you do)\nAreas we cover: (areas)\nCharges: (visit charges, rates)\nTimings: (days and times)\nContact: (phone)',
+    welcome: '🙏 Hi {name}! Welcome to *{business}*.\n\n🔧 Tell us what you need and your area\n💬 We\'ll reply with the charges and a time slot', handoff: 'technician, urgent, call me, human' },
+};
+function applyPreset() {
+  const k = $('btype').value, p = PRESETS[k];
+  if (!p || !p.info) { toast('Pick a business type first'); return; }
+  const c = S.config || {};
+  const custom = c.businessInfo && !/^We are a local business\./.test(c.businessInfo) && c.businessType !== k;
+  if (custom && !confirm('Replace your Business info and Welcome message with the "' + p.label.replace(/^\S+\s/, '') + '" template?')) return;
+  saveSettings(true);
+  const n = JSON.parse(JSON.stringify(S.config));
+  n.businessType = k; n.businessInfo = p.info; n.welcomeMessage = p.welcome; n.handoffWords = p.handoff;
+  n.ordersEnabled = !!p.orders; n.medicalMode = !!p.medical;
+  call('saveConfig', JSON.stringify(n)); S.config = n;
+  toast('✅ Filled from the template. Now edit the (brackets) in Business info.'); refresh(); drawNav(); draw();
 }
 function get(o, k) { return k.split('.').reduce((a, x) => a?.[x], o) ?? ''; }
 function put(o, k, v) { const p = k.split('.'); let a = o; p.slice(0, -1).forEach(x => a = a[x] = a[x] || {}); a[p[p.length - 1]] = v; }

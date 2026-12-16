@@ -13,7 +13,8 @@ import java.io.FileNotFoundException;
 
 /** Shares product photos with WhatsApp and lets the camera save straight into the app. content://com.visioncraft.waai.photos/<file> */
 public class PhotoProvider extends ContentProvider {
-    public static final String AUTH = "com.visioncraft.waai.photos";
+    /** <applicationId>.photos, so several branded apps can be on one phone. */
+    public static String AUTH = "com.visioncraft.waai.photos";
 
     public static File dir(android.content.Context c) { File d = new File(c.getFilesDir(), "photos"); d.mkdirs(); return d; }
     public static Uri uri(String fileName) { return Uri.parse("content://" + AUTH + "/" + Uri.encode(fileName)); }
@@ -23,7 +24,7 @@ public class PhotoProvider extends ContentProvider {
         if (name == null || name.contains("/") || name.contains("..")) throw new FileNotFoundException();
         return new File(dir(getContext()), name);
     }
-    @Override public boolean onCreate() { return true; }
+    @Override public boolean onCreate() { AUTH = getContext().getPackageName() + ".photos"; return true; }
     @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()).toLowerCase(); return n.endsWith(".png") ? "image/png" : "image/jpeg"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
         return ParcelFileDescriptor.open(file(u), ParcelFileDescriptor.parseMode(mode));

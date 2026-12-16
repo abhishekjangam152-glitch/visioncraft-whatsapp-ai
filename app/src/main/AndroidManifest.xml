@@ -46,7 +46,7 @@
         </service>
         <provider
             android:name=".PhotoProvider"
-            android:authorities="com.visioncraft.waai.photos"
+            android:authorities="${applicationId}.photos"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

@@ -4,6 +4,31 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      app_name:
+        description: "App name on the phone (empty = VisionCraft AI)"
+        required: false
+        default: ""
+      app_id:
+        description: "Short id for this client, letters/numbers only, e.g. ssv (gives a separate app that installs next to others)"
+        required: false
+        default: ""
+      icon_url:
+        description: "Direct link to the client's logo (PNG/JPG). Or put it in the repo as brands/<id>/icon.png"
+        required: false
+        default: ""
+      brand_color:
+        description: "Main colour, e.g. #7C3AED (empty = green)"
+        required: false
+        default: ""
+      icon_background:
+        description: "Icon background colour behind the logo"
+        required: false
+        default: "#FFFFFF"
+      business_name:
+        description: "Business name to start with (optional)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -34,6 +59,32 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
+      - name: Brand the app for a client (only when names/icon were given)
+        id: brand
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          APP_ID: ${{ inputs.app_id }}
+          ICON_URL: ${{ inputs.icon_url }}
+          BRAND_COLOR: ${{ inputs.brand_color }}
+          ICON_BG: ${{ inputs.icon_background }}
+          BUSINESS: ${{ inputs.business_name }}
+        run: |
+          ID=$(echo "$APP_ID" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')
+          NAME="${APP_NAME:-VisionCraft AI}"
+          FILE=$(echo "$NAME" | tr -cs 'A-Za-z0-9' '-' | sed 's/^-*//;s/-*$//')
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"; echo "id=$ID" >> "$GITHUB_OUTPUT"; echo "file=${FILE:-VisionCraft-AI}" >> "$GITHUB_OUTPUT"
+          if [ -z "$APP_NAME$ID$ICON_URL$BRAND_COLOR$BUSINESS" ]; then echo "Standard VisionCraft build"; exit 0; fi
+          pip install --quiet pillow
+          ICON=""
+          if [ -n "$ICON_URL" ]; then
+            curl -fsSL --max-time 60 -o /tmp/icon.img "$ICON_URL" || { echo "::error::Could not download the logo from icon_url. Use a direct link that opens the picture itself."; exit 1; }
+            ICON=/tmp/icon.img
+          elif [ -n "$ID" ] && [ -f "brands/$ID/icon.png" ]; then ICON="brands/$ID/icon.png"
+          elif [ -n "$ID" ] && [ -f "brands/$ID/icon.jpg" ]; then ICON="brands/$ID/icon.jpg"; fi
+          python3 tools/make-brand.py --name "$NAME" ${ICON:+--icon "$ICON"} --color "$BRAND_COLOR" --icon-bg "$ICON_BG" \
+            --business "$BUSINESS" ${ID:+--config "brands/$ID/brand.json"}
+          echo "branded=1" >> "$GITHUB_OUTPUT"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.3"
@@ -41,6 +92,9 @@ jobs:
       - name: Build the APK
         env:
           KS_PASS: ${{ secrets.KS_PASS }}
+          APP_NAME: ${{ steps.brand.outputs.name }}
+          APP_ID: ${{ steps.brand.outputs.id }}
+          APK: ${{ steps.brand.outputs.file }}.apk
         run: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
@@ -51,21 +105,26 @@ jobs:
             keytool -genkeypair -keystore app/visioncraft.jks -alias waai -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=VisionCraft, O=VisionCraft, C=IN"
           fi
-          KS_PASS="${KS_PASS:-temporary-key}" gradle --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk VisionCraft-AI.apk
-          ls -la VisionCraft-AI.apk
+          KS_PASS="${KS_PASS:-temporary-key}" gradle --no-daemon assembleRelease \
+            -PappName="$APP_NAME" -PappId="$APP_ID"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          ls -la *.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VisionCraft-AI-apk
-          path: VisionCraft-AI.apk
+          name: ${{ steps.brand.outputs.file }}-apk
+          path: ${{ steps.brand.outputs.file }}.apk
 
-      - name: Save the APK to the "builds" branch (easy download)
+      - name: Save the APK to the "builds" branch (easy download; client apps go in the clients folder)
+        env:
+          F: ${{ steps.brand.outputs.file }}.apk
+          BRANDED: ${{ steps.brand.outputs.branded }}
         run: |
-          mkdir -p /tmp/out && cp VisionCraft-AI.apk /tmp/out/
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git clone -q --depth 1 -b builds "$URL" /tmp/out 2>/dev/null; then :; else mkdir -p /tmp/out && cd /tmp/out && git init -q -b builds && cd -; fi
+          if [ -n "$BRANDED" ]; then mkdir -p /tmp/out/clients && cp "$F" /tmp/out/clients/; LINE="clients/$F"; else cp "$F" /tmp/out/; LINE="$F"; fi
           cd /tmp/out
-          git init -q -b builds
           git config user.name "github-actions" && git config user.email "actions@github.com"
-          echo "Build ${{ github.run_number }} from ${{ github.sha }}" > BUILD.txt
-          git add -A && git commit -q -m "APK build ${{ github.run_number }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" builds
+          echo "$LINE  build ${{ github.run_number }} ($(date -u +%F)) from ${{ github.sha }}" >> BUILD.txt
+          git add -A && git commit -q -m "APK build ${{ github.run_number }}: $LINE"
+          for i in 1 2 3; do git push -q "$URL" HEAD:builds && break; git pull -q --rebase "$URL" builds; done

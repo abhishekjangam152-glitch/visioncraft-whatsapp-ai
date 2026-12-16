@@ -1,5 +1,6 @@
 package com.visioncraft.waai.engine;
 
+import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -11,6 +12,8 @@ public class Api {
     public final Ai ai;
     public static final String TEST_CHAT = "🧪 Test (you)";
     public Api(Store st, Engine en, Ai ai) { this.st = st; this.en = en; this.ai = ai; }
+    /** The app's name on the phone (set by the branded APK build). */
+    public String appLabel = "WhatsApp AI";
 
     public String getState(Map<String, Object> perm, String version) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -19,6 +22,8 @@ public class Api {
         m.put("perm", perm);
         m.put("aiReady", Ai.configured(st.config));
         m.put("version", version);
+        m.put("appLabel", appLabel);
+        File lf = logoFile(); m.put("logo", lf.exists() ? "https://waai-photo.local/_logo.png?v=" + lf.lastModified() : "");
         Map<String, Object> s = new LinkedHashMap<>();
         long day = startOfDay();
         int chats = 0; for (Map.Entry<String, Object> e : st.chats.entrySet()) if (!e.getKey().equals(TEST_CHAT) && Json.num((Map<String, Object>) e.getValue(), "lastAt", 0) >= day) chats++;
@@ -218,6 +223,7 @@ public class Api {
     public String exportBackup() {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("app", "visioncraft-whatsapp-ai"); b.put("config", st.config); b.put("products", st.products); b.put("orders", st.orders); b.put("chats", st.chats); b.put("health", st.health);
+        String logo = logoB64(); if (logo != null) b.put("logo", logo);
         return Json.stringify(b);
     }
     public synchronized String importBackup(String text) {
@@ -228,7 +234,57 @@ public class Api {
         st.orders.clear(); st.orders.addAll(Json.list(b, "orders"));
         st.chats.clear(); st.chats.putAll(Json.map(b, "chats"));
         st.health.clear(); st.health.putAll(Json.map(b, "health")); Json.list(st.health, "camps"); Json.list(st.health, "regs");
+        if (b.get("logo") instanceof String) saveLogoB64((String) b.get("logo"));
         st.saveAll();
         return "{\"count\":" + st.products.size() + "}";
+    }
+
+    // ---------------------------------------------------------------- branding
+    /** Settings that make up a client's look and voice (no AI key, no customers, no products). */
+    public static final String[] BRAND_KEYS = {"businessName", "businessType", "appTitle", "tagline", "brandColor", "accentColor", "botName", "poweredBy",
+        "businessInfo", "welcomeMessage", "deliveryNote", "currency", "handoffWords", "handoffMessage", "texts", "payment", "ordersEnabled", "medicalMode"};
+    public File logoFile() { File d = new File(st.dir, "photos"); d.mkdirs(); return new File(d, "_logo.png"); }
+    String logoB64() {
+        File f = logoFile(); if (!f.exists()) return null;
+        try (InputStream in = new FileInputStream(f)) { return Base64.getEncoder().encodeToString(readBytes(in)); } catch (Exception e) { return null; }
+    }
+    boolean saveLogoB64(String b64) {
+        try (OutputStream o = new FileOutputStream(logoFile())) { o.write(Base64.getDecoder().decode(b64.replaceAll("\\s", ""))); return true; } catch (Exception e) { return false; }
+    }
+    static byte[] readBytes(InputStream in) throws IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n;
+        while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+        return bo.toByteArray();
+    }
+    /** "Brand kit" file: look, texts and business details, to set up the same brand on another phone. */
+    public String exportBrand() {
+        Map<String, Object> b = new LinkedHashMap<>(), c = new LinkedHashMap<>();
+        b.put("app", "visioncraft-brand-kit");
+        for (String k : BRAND_KEYS) if (st.config.containsKey(k)) c.put(k, st.config.get(k));
+        b.put("config", c);
+        String logo = logoB64(); if (logo != null) b.put("logo", logo);
+        return Json.stringify(b);
+    }
+    public synchronized String importBrand(String text) {
+        Map<String, Object> b = Json.obj(text);
+        if (!"visioncraft-brand-kit".equals(b.get("app"))) return "{\"error\":\"This is not a brand kit file\"}";
+        Map<String, Object> c = Json.map(b, "config");
+        for (String k : BRAND_KEYS) if (c.containsKey(k)) st.config.put(k, c.get(k));
+        Store.applyDefaults(st.config);
+        if (b.get("logo") instanceof String) saveLogoB64((String) b.get("logo"));
+        st.saveConfig();
+        return "{\"ok\":true,\"brand\":true}";
+    }
+    /** First start of a branded APK: settings baked into assets/brand.json become the starting values. */
+    public synchronized boolean seedBrand(String json) {
+        if (Json.bool(st.config, "brandSeeded", false) || json == null || json.trim().isEmpty()) return false;
+        Map<String, Object> b = Json.obj(json);
+        Map<String, Object> c = b.containsKey("config") ? Json.map(b, "config") : b;
+        for (Map.Entry<String, Object> e : c.entrySet()) if (!"logo".equals(e.getKey())) st.config.put(e.getKey(), e.getValue());
+        if (b.get("logo") instanceof String && !logoFile().exists()) saveLogoB64((String) b.get("logo"));
+        Store.applyDefaults(st.config);
+        st.config.put("brandSeeded", true);
+        st.saveConfig();
+        return true;
     }
 }

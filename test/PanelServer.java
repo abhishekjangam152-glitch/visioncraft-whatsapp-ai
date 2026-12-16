@@ -67,6 +67,10 @@ public class PanelServer {
             case "deleteProduct": api.deleteProduct(s(a,0)); return "ok";
             case "sendPhotos": System.out.println("SHARE PHOTOS " + s(a,0)); return "{\"ok\":true}";
             case "sendPhoto": System.out.println("SHARE PHOTO " + s(a,0)); return "{\"ok\":true}";
+            case "pickLogo": { try { Files.copy(Paths.get("/tmp/testlogo.png"), api.logoFile().toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { return "EV:logo:{\"ok\":false}"; } return "EV:logo:{\"ok\":true}"; }
+            case "removeLogo": api.logoFile().delete(); return "ok";
+            case "exportBrand": System.out.println("BRANDKIT " + api.exportBrand().replaceAll("\"logo\":\"[^\"]+\"", "\"logo\":\"…\"")); return "EV:export:{\"name\":\"brand-kit.json\"}";
+            case "importBrand": return "EV:brand:" + api.importBrand("{\"app\":\"visioncraft-brand-kit\",\"config\":{\"businessName\":\"VisionCraft\",\"appTitle\":\"VisionCraft Studio\",\"brandColor\":\"#1D4ED8\",\"accentColor\":\"#F97316\",\"botName\":\"Vicky\"}}");
             default: return "ok";
         }
     }

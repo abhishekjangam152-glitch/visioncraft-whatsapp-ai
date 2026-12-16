@@ -109,6 +109,30 @@ public class EngineTest {
         check(replies == 4, "loop brake stops the same reply after 4 (" + replies + ")");
         check(alerts.stream().anyMatch(x -> x.contains("Loop stopped")), "owner alerted about the loop");
 
+        // branding: custom texts, bot name, brand kit, branded-APK seed
+        Json.map(st.config, "texts").put("fallback", "🙏 Thanks for messaging {business}! We'll get back soon.");
+        e.st.chat("Kiran").put("lastFallbackAt", 0L);
+        r = say("Kiran", "do you deliver to Thane?"); check(r != null && r.contains("Thanks for messaging Shubh Sanket Vastu"), "custom fallback text with {business}");
+        Json.map(st.config, "texts").put("fallback", "");
+        e.st.chat("Kiran2");
+        r = say("Kiran2", "do you deliver?"); check(r != null && r.contains("team will reply"), "empty custom text → built-in text");
+        st.config.put("botName", "Riya");
+        check(e.systemPrompt("hello").startsWith("You are Riya, the friendly WhatsApp assistant of \"Shubh Sanket Vastu\""), "bot name in AI prompt");
+        Api api = new Api(st, e, fake);
+        st.config.put("brandColor", "#7C3AED"); st.config.put("appTitle", "SSV Bot");
+        java.nio.file.Files.write(api.logoFile().toPath(), new byte[]{(byte) 0x89, 'P', 'N', 'G', 1, 2, 3});
+        String kit = api.exportBrand();
+        check(kit.contains("visioncraft-brand-kit") && kit.contains("#7C3AED") && kit.contains("\"logo\"") && !kit.contains("aiKey"), "brand kit has look + logo, no AI key");
+        Store st2 = new Store(Files.createTempDirectory("waai2").toFile());
+        Api api2 = new Api(st2, new Engine(st2, fake, null), fake);
+        check(api2.importBrand(kit).contains("ok") && "SSV Bot".equals(st2.config.get("appTitle")) && "Riya".equals(st2.config.get("botName")) && api2.logoFile().length() == 7, "brand kit restores look, bot name and logo");
+        check(api2.importBrand("{\"app\":\"other\"}").contains("error"), "wrong file refused");
+        Store st3 = new Store(Files.createTempDirectory("waai3").toFile());
+        Api api3 = new Api(st3, new Engine(st3, fake, null), fake);
+        check(api3.seedBrand("{\"businessName\":\"VisionCraft\",\"brandColor\":\"#111827\"}") && "VisionCraft".equals(st3.config.get("businessName")), "branded APK seeds settings on first start");
+        st3.config.put("businessName", "Changed by owner");
+        check(!api3.seedBrand("{\"businessName\":\"VisionCraft\"}") && "Changed by owner".equals(st3.config.get("businessName")), "seed never overwrites the owner's later changes");
+
         st.saveAll();
         System.out.println("\nsaved files: " + Arrays.toString(dir.list()));
         System.out.println("orders.json ok: " + Json.arr(Store.readText(new File(dir, "orders.json"))).size());

@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">VisionCraft AI</string>
-    <string name="service_name">VisionCraft AI – WhatsApp auto-reply</string>
-    <string name="autosend_name">VisionCraft AI – send product photos</string>
-    <string name="autosend_desc">When a customer types PHOTO on WhatsApp, VisionCraft AI opens that chat with the product photos and taps Send for you. It only acts inside WhatsApp, only to send photos your customers asked for, and only while the phone is unlocked.</string>
+    <!-- app_name, service_name and autosend_name come from app/build.gradle.kts (so each client's APK can have its own name) -->
+    <string name="autosend_desc">When a customer types PHOTO on WhatsApp, this app opens that chat with the product photos and taps Send for you. It only acts inside WhatsApp, only to send photos your customers asked for, and only while the phone is unlocked.</string>
 </resources>
