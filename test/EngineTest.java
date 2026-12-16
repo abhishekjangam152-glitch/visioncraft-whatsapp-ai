@@ -112,6 +112,13 @@ public class EngineTest {
         st.config.put("businessName", "Vision Craft ");
         r = say("Mona", "hi"); check(r.contains("*Vision Craft*"), "space after business name doesn't break *bold*");
         st.config.put("businessName", "Shubh Sanket Vastu");
+        List<Object> qrs = Json.list(st.config, "quickReplies"); Map<String, Object> q1 = new LinkedHashMap<>();
+        q1.put("words", "services, service, kya karte ho"); q1.put("reply", "💻 *{business} services*\n1. Websites\n2. Apps"); qrs.add(q1);
+        r = say("Om", "Services"); check(r != null && r.contains("*Shubh Sanket Vastu services*"), "quick reply: SERVICES");
+        r = say("Om", "what services?"); check(r != null && r.contains("Websites"), "quick reply inside a short question");
+        r = say("Om", "kya karte ho aap"); check(r != null && r.contains("Websites"), "quick reply with a phrase");
+        r = say("Om", "ullu"); check(r != null && !r.contains("Websites"), "other words still search products");
+        qrs.clear();
         // branding: custom texts, bot name, brand kit, branded-APK seed
         Json.map(st.config, "texts").put("fallback", "🙏 Thanks for messaging {business}! We'll get back soon.");
         e.st.chat("Kiran").put("lastFallbackAt", 0L);

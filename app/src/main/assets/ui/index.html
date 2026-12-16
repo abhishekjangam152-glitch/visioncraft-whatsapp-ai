@@ -386,6 +386,13 @@ function drawSettings() {
     ${ta('texts.photoThanks', 'Customer sent a photo')}
     ${ta('texts.voice', 'Customer sent a voice note')}
     ${ta('texts.noPhotos', 'No product photos yet')}</div>
+  <div class="card"><h2>⚡ Quick replies (keywords)</h2>
+    <div class="help" style="margin-bottom:6px">When a customer types one of these words, the bot sends your text straight away. Example: words <span class="k">services, service</span> → your list of services. Write in the welcome message: <i>Type *SERVICES* to know more</i>. <span class="k">{name}</span> and <span class="k">{business}</span> work here too.</div>
+    ${(c.quickReplies || []).map((q, i) => `<div class="qr" style="border-top:1px solid var(--ln);padding-top:6px;margin-top:8px">
+      <label class="f">Words (comma separated)</label><input type="text" class="qw" value="${esc(q.words || '')}" placeholder="services, service">
+      <label class="f">Reply</label><textarea class="qa">${esc(q.reply || '')}</textarea>
+      <div class="seg"><button class="btn sm red" onclick="delQuick(${i})">Delete</button></div></div>`).join('') || '<div class="empty" style="padding:10px">No quick replies yet</div>'}
+    <div class="seg"><button class="btn sm ghost" onclick="addQuick()">＋ Add quick reply</button></div></div>
   <div class="card"><h2>🧠 Behaviour</h2>
     ${sw('ordersEnabled', 'Take orders on WhatsApp', 'Customers order by replying with a quantity.')}
     ${sw('medicalMode', 'Medical / health camp mode', 'Adds the Camps tab, REGISTER flow, emergency replies (108/112) and medical safety rules.')}
@@ -401,6 +408,8 @@ function drawSettings() {
     <div class="seg" style="margin-top:10px"><button class="btn sm ghost" onclick="saveSettings(true);call('exportBrand')">⬇ Save brand kit</button><button class="btn sm ghost" onclick="call('importBrand')">⬆ Load brand kit</button></div>
     <div class="help">A brand kit has only the look and words: logo, colours, names, business info, messages and payment details. No AI key, products or customers. Use it to set up the same brand on another phone.</div></div>`;
 }
+function addQuick() { saveSettings(true); S.config.quickReplies = [...(S.config.quickReplies || []), { words: '', reply: '' }]; draw(); setTimeout(() => { const w = document.querySelectorAll('.qw'); w[w.length - 1]?.focus(); }, 50); }
+function delQuick(i) { saveSettings(true); S.config.quickReplies.splice(i, 1); call('saveConfig', JSON.stringify(S.config)); draw(); }
 function previewTheme() { const c = { ...S.config }; document.querySelectorAll('input[type=color][data-k]').forEach(e => c[e.dataset.k] = e.value); applyTheme(c); }
 function pickColor(k, h) { const e = document.querySelector(`input[type=color][data-k="${k}"]`); if (e) { e.value = h.toLowerCase(); previewTheme(); } }
 const PRESETS = {
@@ -414,7 +423,9 @@ const PRESETS = {
   salon: { label: '💇 Salon / spa / beauty', orders: false, info: 'Services & prices: (hair, skin, nails, spa)\nTimings: 10 am to 9 pm, closed on (day)\nAddress: (address)\nAppointments: (how to book)\nOffers: (current offers)',
     welcome: '✨ Hi {name}! Welcome to *{business}*.\n\n💇 Type *MENU* for services & prices\n🗓️ Tell us the service and time you want to book\n💬 Ask anything!', handoff: 'book, appointment, call me, human' },
   web: { label: '💻 Web / IT / digital agency (like VisionCraft)', orders: false, info: 'Services: websites, e-commerce stores, mobile apps, WhatsApp AI chatbots, SEO, social media marketing\nPackages: (starting prices)\nWork samples: (portfolio link)\nTimings: 10 am to 7 pm, Monday to Saturday\nOffice: (address)\nFree consultation: (how to book a call)',
-    welcome: '👋 Hi {name}! Thanks for contacting *{business}*.\n\n💻 Websites · 📱 Apps · 🤖 WhatsApp AI · 📈 Digital marketing\n\nTell us what you need, or type *MENU* for our packages. We\'ll get back with a free quote!', handoff: 'quote, call me, meeting, talk to team, human' },
+    welcome: '👋 Hi {name}! Thanks for contacting *{business}*.\n\n💻 Websites · 📱 Apps · 🤖 WhatsApp AI · 📈 Digital marketing\n\n👉 Type *SERVICES* to know more\n👉 Type *QUOTE* for a free quote', handoff: 'call me, meeting, talk to team, human',
+    quick: [{ words: 'services, service, details, info, know more', reply: '💻 *{business} – Our services*\n\n1️⃣ Website design (business sites, online stores)\n2️⃣ Mobile apps\n3️⃣ WhatsApp AI chatbot (auto-reply, orders, payments)\n4️⃣ Billing & inventory software\n5️⃣ SEO & Google Business Profile\n6️⃣ Social media & Instagram Reels\n\nReply with the service you need, or type *QUOTE* for a free quote 🙏' },
+      { words: 'quote, price, prices, cost, charges, rate', reply: '📝 Happy to send a free quote, {name}!\n\nPlease tell us:\n• Which service you need\n• Your business name & type\n• Any website you like (as a reference)\n\nOur team will reply with the price and timeline shortly 🙏' }] },
   vastu: { label: '🔮 Vastu / astrology / spiritual', orders: true, info: 'Services: Vastu consultation, horoscope / kundali, gemstones, yantras, remedies\nConsultation fees: (fees)\nTimings: (days and times)\nAddress: (address)\nOnline consultation: (yes/no, how)',
     welcome: '🙏 Namaste {name}! Welcome to *{business}*.\n\n🔮 Ask about Vastu or astrology consultation\n🛍️ Type *MENU* for remedies & products\n💬 Or just ask your question!', handoff: 'consultation, appointment, call me, guruji, human' },
   classes: { label: '🎓 Coaching / classes / school', orders: false, info: 'Courses: (courses, classes, subjects)\nBatches & timings: (batches)\nFees: (fees)\nAddress: (address)\nDemo class: (how to book)\nAdmissions: (dates, documents)',
@@ -432,6 +443,7 @@ function applyPreset() {
   const n = JSON.parse(JSON.stringify(S.config));
   n.businessType = k; n.businessInfo = p.info; n.welcomeMessage = p.welcome; n.handoffWords = p.handoff;
   n.ordersEnabled = !!p.orders; n.medicalMode = !!p.medical;
+  if (p.quick) { const have = new Set((n.quickReplies || []).map(q => q.words)); n.quickReplies = [...(n.quickReplies || []), ...p.quick.filter(q => !have.has(q.words))]; }
   call('saveConfig', JSON.stringify(n)); S.config = n;
   toast('✅ Filled from the template. Now edit the (brackets) in Business info.'); refresh(); drawNav(); draw();
 }
@@ -444,6 +456,8 @@ function saveSettings(quiet) {
     if (['replyDelaySeconds', 'pauseMinutes', 'pageSize'].includes(e.dataset.k)) v = Number(v) || 0;
     put(c, e.dataset.k, v);
   });
+  const qrs = document.querySelectorAll('.qr');
+  if (qrs.length || tab === 'settings') c.quickReplies = [...qrs].map(r => ({ words: r.querySelector('.qw').value.trim(), reply: r.querySelector('.qa').value.replace(/\s+$/, '') })).filter(q => q.words || q.reply);
   call('saveConfig', JSON.stringify(c)); S.config = c;
   if (!quiet) { toast('✅ Settings saved'); refresh(); drawNav(); }
 }

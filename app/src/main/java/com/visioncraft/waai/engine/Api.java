@@ -242,7 +242,7 @@ public class Api {
     // ---------------------------------------------------------------- branding
     /** Settings that make up a client's look and voice (no AI key, no customers, no products). */
     public static final String[] BRAND_KEYS = {"businessName", "businessType", "appTitle", "tagline", "brandColor", "accentColor", "botName", "poweredBy",
-        "businessInfo", "welcomeMessage", "deliveryNote", "currency", "handoffWords", "handoffMessage", "texts", "payment", "ordersEnabled", "medicalMode"};
+        "businessInfo", "welcomeMessage", "deliveryNote", "currency", "handoffWords", "handoffMessage", "texts", "quickReplies", "payment", "ordersEnabled", "medicalMode"};
     public File logoFile() { File d = new File(st.dir, "photos"); d.mkdirs(); return new File(d, "_logo.png"); }
     String logoB64() {
         File f = logoFile(); if (!f.exists()) return null;

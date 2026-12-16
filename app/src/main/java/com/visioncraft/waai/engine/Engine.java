@@ -162,6 +162,27 @@ public class Engine {
     }
 
     // ------------------------------------------------------------------ welcome
+    /** Settings → Quick replies: a keyword such as SERVICES gets the owner's own fixed answer. */
+    public String quickReply(String key, String text) {
+        String msg = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ";
+        if (msg.trim().isEmpty()) return null;
+        boolean shortMsg = msg.trim().split(" ").length <= 4;
+        for (Object o : Json.list(st.config, "quickReplies")) {
+            if (!(o instanceof Map)) continue;
+            Map<String, Object> q = (Map<String, Object>) o;
+            String reply = Json.str(q, "reply", "").trim();
+            if (reply.isEmpty()) continue;
+            for (String w : Json.str(q, "words", "").split(",")) {
+                String k = w.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+                if (k.isEmpty()) continue;
+                if (msg.trim().equals(k) || (shortMsg && msg.contains(" " + k + " "))) {
+                    String name = key.matches("[+\\d\\s\\-()]+") ? "" : key.split("\\s+")[0];
+                    return reply.replace("{business}", biz()).replace("{name}", name).replace(" !", "!");
+                }
+            }
+        }
+        return null;
+    }
     public String welcome(String key) {
         String name = key.matches("[+\\d\\s\\-()]+") ? "" : key.split("\\s+")[0];
         String ex = exampleWord();
@@ -208,6 +229,8 @@ public class Engine {
         if (PHOTO.matcher(low).matches()) return photos(key, c);
         if (low.startsWith("[sent a voice")) return txt("voice") + (cat.live().isEmpty() ? "" : "\nType *MENU* to see products & prices.");
         if (GREET.matcher(low).matches()) { c.remove("flow"); c.remove("view"); return welcome(key); }
+        String qr = quickReply(key, text);
+        if (qr != null) { c.remove("flow"); return qr; }
         if (REGISTER.matcher(low).matches() && (!upcomingCamps().isEmpty() || Json.bool(st.config, "medicalMode", false))) return startCamp(c);
         if (MY_TOKEN.matcher(low).matches()) return myTokens(key);
         Matcher om = ORDER_ID.matcher(text);
