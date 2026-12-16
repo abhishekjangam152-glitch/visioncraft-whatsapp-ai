@@ -3,3 +3,4 @@ VisionCraft-AI.apk  build 13 (2026-12-16) from c4fd231bca674a472a58df517144d69d5
 VisionCraft-AI.apk  build 14 (2026-12-16) from 3f5e71f1b97bcdc46fef0c37dd6417bd65fb1337
 clients/VisionCraft-AI-Assistant.apk  build 15 (2026-12-16) from 3f5e71f1b97bcdc46fef0c37dd6417bd65fb1337
 VisionCraft-AI.apk  build 16 (2026-12-16) from 4bd19f13695f52d2849c340809c4a82389d06706
+VisionCraft-AI.apk  build 17 (2026-12-16) from 1212c6782512747d5a92ae2891e420fde91cc893
