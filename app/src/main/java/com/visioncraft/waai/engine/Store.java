@@ -72,7 +72,10 @@ public class Store {
         def(c, "botName", "");                    // the assistant's own name, e.g. "Riya"
         def(c, "businessType", "");
         def(c, "poweredBy", "Powered by VisionCraft");
-        Json.list(c, "quickReplies");             // [{words:"services, service", reply:"..."}]
+        Json.list(c, "quickReplies");
+        def(c, "contactNumber", "");              // owner's phone, shown to VisionCraft in the hub
+        def(c, "hubUrl", "https://visionncraftt.com/waai/ping.php");
+        def(c, "hubKey", "vc-waai-2026");             // [{words:"services, service", reply:"..."}]
         Map<String, Object> tx = Json.map(c, "texts");
         for (Map.Entry<String, Object> e : TEXTS.entrySet()) def(tx, e.getKey(), e.getValue());
     }

@@ -29,3 +29,11 @@ Each short id is a separate app (`com.visioncraft.waai.<id>`), so several client
 updates of one never replace another. Keep using the same short id for a client's updates.
 Optional: `brands/<id>/brand.json` (a brand kit saved from the app) gives that client's app its starting
 settings, messages and logo on first start.
+
+## Owner hub: see every copy in use (only you)
+
+Every copy of the app reports every 30 minutes (and when it is opened) to `https://visionncraftt.com/waai/ping.php`:
+business name, owner mobile, app name/version, phone model, bot on/off, AI set or not, and message/order counts.
+Never customer messages or customer numbers. Upload the `hub` folder to Hostinger as `public_html/waai`,
+set the password in `config.php`, then open `https://visionncraftt.com/waai/`. From there you can add notes,
+show a message in a client's app, or pause a client's bot.

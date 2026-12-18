@@ -72,9 +72,12 @@ public class Api {
     public synchronized void saveConfig(String json) {
         Map<String, Object> c = Json.obj(json);
         if (c.isEmpty()) return;
+        for (String k : KEEP) { if (st.config.containsKey(k)) c.put(k, st.config.get(k)); else c.remove(k); }
         Store.applyDefaults(c);
         st.config.clear(); st.config.putAll(c); st.saveConfig();
     }
+    /** Kept by the app itself; the settings screen never overwrites them. */
+    static final String[] KEEP = {"installId", "usage", "hub", "hubUrl", "hubKey", "brandSeeded"};
     public synchronized void setBotEnabled(boolean on) { st.config.put("botEnabled", on); st.saveConfig(); st.log(on ? "▶ Bot turned ON" : "⏸ Bot turned OFF"); }
 
     public String importProductsCsv(String text) {

@@ -48,9 +48,17 @@ public class Engine {
     static final Pattern SELF_HARM = Pattern.compile("(suicide|kill myself|end my life|want to die|marna chahta|marna chahti|khudkushi|aatmahatya|jaan de d|self ?harm)", F);
 
     // ------------------------------------------------------------------ entry point
+    /** Counts messages and replies for the VisionCraft hub, then answers. */
     public String handle(String chatKey, String text) {
-        text = text == null ? "" : text.trim();
-        if (text.isEmpty()) return null;
+        if (text == null || text.trim().isEmpty()) return null;
+        boolean test = Api.TEST_CHAT.equals(chatKey);
+        if (!test) Heartbeat.count(st, "msgs");
+        String r = handle0(chatKey, text);
+        if (r != null && !test) Heartbeat.count(st, "replies");
+        return r;
+    }
+    private String handle0(String chatKey, String text) {
+        text = text.trim();
         Map<String, Object> c; String reply; boolean needAi = false;
         synchronized (this) {
             c = st.chat(chatKey);
@@ -59,7 +67,7 @@ public class Engine {
             push(c, "u", text);
             st.log("💬 " + chatKey + ": " + cut(text, 80));
             for (String ig : Json.str(st.config, "ignoreNames", "").split(",")) if (!ig.trim().isEmpty() && chatKey.equalsIgnoreCase(ig.trim())) { st.saveChats(); return null; }
-            if (!Json.bool(st.config, "botEnabled", true)) { st.saveChats(); return null; }
+            if (!Json.bool(st.config, "botEnabled", true) || Heartbeat.pausedByHub(st)) { st.saveChats(); return null; }
             if (loopDetected(c, now)) {
                 pause(c); st.saveChats();
                 alert("⛔ Loop stopped", "Too many replies in a row to " + chatKey + ". The bot is paused in this chat. Check it in WhatsApp.");

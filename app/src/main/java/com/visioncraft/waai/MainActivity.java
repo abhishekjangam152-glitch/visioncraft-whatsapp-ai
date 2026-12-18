@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
         setContentView(web);
         applyBarColor(Json.str(core.st.config, "brandColor", ""));
         handleIntent(getIntent());
+        core.beatSoon();
     }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handleIntent(i); }
     /** Tapped a "wants photos" notification: open WhatsApp's share screen with those photos. */

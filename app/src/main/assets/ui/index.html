@@ -167,7 +167,9 @@ function drawHome() {
     [st.products > 0, 'Add products', 'Import your price list (CSV / Excel → CSV).', `<button class="btn sm ghost" onclick="go('catalog')">Open</button>`],
   ];
   const done = steps.filter(s => s[0]).length;
-  return `
+  const hub = c.hub || {};
+  return `${hub.paused ? `<div class="card" style="border:2px solid var(--red)"><b>⛔ The bot is paused by VisionCraft</b><div class="mut">${esc(hub.notice || 'Please contact VisionCraft to continue.')}</div></div>`
+    : hub.notice ? `<div class="card" style="border:2px solid var(--am2)"><b>📢 Message from VisionCraft</b><div class="mut">${esc(hub.notice)}</div></div>` : ''}
   <div class="card"><div class="stats">
     <div class="stat"><b>${st.chatsToday ?? 0}</b><span>Chats today</span></div>
     <div class="stat"><b>${st.ordersToday ?? 0}</b><span>Orders today</span></div>
@@ -354,6 +356,7 @@ function drawSettings() {
     <div class="seg"><button class="btn sm ghost" onclick="applyPreset()">Fill from this type</button></div></div>
   <div class="card"><h2>🏪 Business</h2>
     ${t('businessName', 'Business name')}
+    ${t('contactNumber', 'Your mobile number', 'So VisionCraft can reach you for support.', '98XXXXXXXX')}
     ${ta('businessInfo', 'About the business (the AI answers only from this)', 'Write timings, address, delivery areas & charges, return policy, contact number, services. The more you write, the better the answers.')}
     ${ta('welcomeMessage', 'Welcome message (sent when someone says hi)', 'You can use {name}, {business} and {example}.')}
     ${t('deliveryNote', 'Delivery note shown with orders', '', 'Free delivery above ₹999 in Kalyan')}
@@ -406,6 +409,7 @@ function drawSettings() {
   <div class="savebar"><button class="btn am wide" onclick="saveSettings()">💾 Save settings</button></div>
   <div class="card" style="margin-top:12px"><h2>📦 Backup</h2><div class="seg"><button class="btn sm ghost" onclick="call('exportBackup')">⬇ Save backup</button><button class="btn sm ghost" onclick="call('importBackup')">⬆ Restore backup</button></div><div class="help">Backup has settings, products, orders, chats and camps. Use it to move to a new phone.</div>
     <div class="seg" style="margin-top:10px"><button class="btn sm ghost" onclick="saveSettings(true);call('exportBrand')">⬇ Save brand kit</button><button class="btn sm ghost" onclick="call('importBrand')">⬆ Load brand kit</button></div>
+    <div class="help" style="margin-top:12px">ℹ️ For support and licensing, the app sends VisionCraft your business name, mobile number, app version, phone model and daily message counts. It never sends customer messages or customer numbers.</div>
     <div class="help">A brand kit has only the look and words: logo, colours, names, business info, messages and payment details. No AI key, products or customers. Use it to set up the same brand on another phone.</div></div>`;
 }
 function addQuick() { saveSettings(true); S.config.quickReplies = [...(S.config.quickReplies || []), { words: '', reply: '' }]; draw(); setTimeout(() => { const w = document.querySelectorAll('.qw'); w[w.length - 1]?.focus(); }, 50); }

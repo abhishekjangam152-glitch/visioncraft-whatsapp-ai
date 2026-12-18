@@ -42,8 +42,30 @@ public final class Core {
             app.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
     }
+    // ---------- VisionCraft hub heartbeat (owner-only dashboard) ----------
+    private java.util.concurrent.ScheduledExecutorService hb;
+    /** Starts the 30-minute heartbeat once per process; safe to call many times. */
+    public synchronized void startHeartbeat() {
+        if (hb != null) return;
+        hb = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        hb.scheduleWithFixedDelay(this::beat, 15, 30 * 60, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    /** Send one heartbeat now (in the background). */
+    public void beatSoon() { new Thread(this::beat).start(); }
+    private void beat() {
+        try {
+            java.util.Map<String, Object> dev = new java.util.LinkedHashMap<>();
+            dev.put("device", (Build.MANUFACTURER + " " + Build.MODEL).trim());
+            dev.put("android", Build.VERSION.RELEASE);
+            String l = android.provider.Settings.Secure.getString(app.getContentResolver(), "enabled_notification_listeners");
+            dev.put("listener", l != null && l.contains(app.getPackageName()));
+            dev.put("autosend", AutoSendService.enabled(app));
+            String ver; try { ver = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName; } catch (Exception e) { ver = "?"; }
+            com.visioncraft.waai.engine.Heartbeat.send(st, com.visioncraft.waai.engine.Heartbeat.payload(st, api.appLabel, app.getPackageName(), ver, dev));
+        } catch (Throwable ignored) { }
+    }
     static String label(Context c) { try { return String.valueOf(c.getApplicationInfo().loadLabel(c.getPackageManager())); } catch (Exception e) { return "WhatsApp AI"; } }
-    public static synchronized Core get(Context c) { if (inst == null) inst = new Core(c); return inst; }
+    public static synchronized Core get(Context c) { if (inst == null) { inst = new Core(c); inst.startHeartbeat(); } return inst; }
 
     /** Customer typed PHOTO: send the photos by itself (Accessibility on), or show a tap-to-send notification. */
     void photoAlert(String chat, java.util.List<String> ids) {
