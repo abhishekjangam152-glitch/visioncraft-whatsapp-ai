@@ -18,9 +18,10 @@ $today = date('Y-m-d');
 $out = with_installs(function (&$all) use ($p, $str, $int, $bool, $now, $today) {
     $id = strtolower($p['id']);
     $r = $all[$id] ?? ['firstSeen' => $now, 'pings' => 0, 'days' => [], 'note' => '', 'notice' => '', 'paused' => false];
-    foreach (['app', 'pkg', 'version', 'business', 'type', 'contact', 'ai', 'device', 'android'] as $k) $r[$k] = $str($k);
+    foreach (['platform', 'app', 'pkg', 'version', 'business', 'type', 'contact', 'ai', 'device', 'android'] as $k) $r[$k] = $str($k);
     foreach (['products', 'chats', 'chatsToday', 'orders', 'ordersToday', 'msgsToday', 'repliesToday', 'msgsTotal', 'repliesTotal'] as $k) $r[$k] = $int($k);
     foreach (['botOn', 'listener', 'autosend'] as $k) $r[$k] = $bool($k);
+    if ($r['platform'] === '') $r['platform'] = 'android';
     $r['lastMsgAt'] = (int)(($p['lastMsgAt'] ?? 0) / 1000);
     $r['lastSeen'] = $now;
     $r['ip'] = $_SERVER['REMOTE_ADDR'] ?? '';

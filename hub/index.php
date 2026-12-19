@@ -45,8 +45,8 @@ if ($in && isset($_GET['csv'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="whatsapp-ai-clients-' . date('Y-m-d') . '.csv"');
     $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
-    fputcsv($o, ['Business', 'App', 'Mobile', 'Version', 'Last seen', 'First seen', 'Bot on', 'AI', 'Products', 'Chats', 'Orders', 'Messages total', 'Replies total', 'Phone', 'Android', 'Paused', 'Note']);
-    foreach (read_installs() as $r) fputcsv($o, [$r['business'] ?? '', $r['app'] ?? '', $r['contact'] ?? '', $r['version'] ?? '', date('Y-m-d H:i', $r['lastSeen'] ?? 0), date('Y-m-d', $r['firstSeen'] ?? 0), !empty($r['botOn']) ? 'Yes' : 'No', $r['ai'] ?? '', $r['products'] ?? 0, $r['chats'] ?? 0, $r['orders'] ?? 0, $r['msgsTotal'] ?? 0, $r['repliesTotal'] ?? 0, $r['device'] ?? '', $r['android'] ?? '', !empty($r['paused']) ? 'Yes' : 'No', $r['note'] ?? '']);
+    fputcsv($o, ['Type', 'Business', 'App', 'Mobile', 'Version', 'Last seen', 'First seen', 'Bot on', 'AI', 'Products', 'Chats', 'Orders', 'Messages total', 'Replies total', 'Phone', 'Android', 'Paused', 'Note']);
+    foreach (read_installs() as $r) fputcsv($o, [($r['platform'] ?? '') === 'pc' ? 'PC' : 'Android', $r['business'] ?? '', $r['app'] ?? '', $r['contact'] ?? '', $r['version'] ?? '', date('Y-m-d H:i', $r['lastSeen'] ?? 0), date('Y-m-d', $r['firstSeen'] ?? 0), !empty($r['botOn']) ? 'Yes' : 'No', $r['ai'] ?? '', $r['products'] ?? 0, $r['chats'] ?? 0, $r['orders'] ?? 0, $r['msgsTotal'] ?? 0, $r['repliesTotal'] ?? 0, $r['device'] ?? '', $r['android'] ?? '', !empty($r['paused']) ? 'Yes' : 'No', $r['note'] ?? '']);
     exit;
 }
 $rows = [];
@@ -120,7 +120,7 @@ const wa = n => { let d = String(n || '').replace(/\D/g, ''); if (d.length === 1
 function tiles() {
   const today = new Date().toISOString().slice(0, 10);
   const sum = k => ROWS.reduce((a, r) => a + (r.state === 'online' || r.state === 'today' ? (r[k] || 0) : 0), 0);
-  const t = [[ROWS.length, 'Copies installed'], [ROWS.filter(r => r.state === 'online').length, '🟢 Online now'], [ROWS.filter(r => r.state === 'online' || r.state === 'today').length, 'Active today'],
+  const t = [[ROWS.length, 'Copies installed'], [ROWS.filter(r => r.state === 'online').length, '🟢 Online now'], [ROWS.filter(r => r.platform === 'pc').length + ' / ' + ROWS.filter(r => r.platform !== 'pc').length, '💻 PC / 📱 Android'], [ROWS.filter(r => r.state === 'online' || r.state === 'today').length, 'Active today'],
     [sum('msgsToday'), 'Messages today'], [sum('repliesToday'), 'Bot replies today'], [ROWS.filter(r => !r.botOn || !r.listener || r.ai === 'none').length, '⚠️ Need help']];
   document.getElementById('tiles').innerHTML = t.map(x => `<div class="tile"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
@@ -128,20 +128,23 @@ function issues(r) {
   const out = [];
   if (r.paused) out.push(['⛔ Paused by you', 'bad']);
   if (!r.botOn) out.push(['Bot OFF', 'bad']);
-  if (!r.listener) out.push(['No notification access', 'bad']);
+  if (!r.listener) out.push([r.platform === 'pc' ? 'WhatsApp not linked' : 'No notification access', 'bad']);
+  out.unshift([r.platform === 'pc' ? '💻 PC' : '📱 Android', '']);
   if (r.ai === 'none') out.push(['No AI key', 'bad']); else out.push(['AI: ' + r.ai, 'good']);
   if (!r.products) out.push(['0 products', '']);
   return out;
 }
 function draw() {
   const q = document.getElementById('q').value.toLowerCase().trim();
-  const F = {all: 'All', online: '🟢 Online', today: 'Today', help: '⚠️ Need help', gone: 'Inactive', paused: '⛔ Paused'};
+  const F = {all: 'All', online: '🟢 Online', today: 'Today', pc: '💻 PC', android: '📱 Android', help: '⚠️ Need help', gone: 'Inactive', paused: '⛔ Paused'};
   document.getElementById('filters').innerHTML = Object.entries(F).map(([k, v]) => `<button class="chip ${filter === k ? 'on' : ''}" onclick="filter='${k}';draw()">${v}</button>`).join(' ');
   const list = ROWS.filter(r => {
     if (filter === 'online' && r.state !== 'online') return false;
     if (filter === 'today' && !(r.state === 'online' || r.state === 'today')) return false;
     if (filter === 'gone' && !(r.state === 'week' || r.state === 'gone')) return false;
     if (filter === 'paused' && !r.paused) return false;
+    if (filter === 'pc' && r.platform !== 'pc') return false;
+    if (filter === 'android' && r.platform === 'pc') return false;
     if (filter === 'help' && !(!r.botOn || !r.listener || r.ai === 'none')) return false;
     return !q || [r.business, r.app, r.contact, r.device, r.note, r.pkg, r.version].join(' ').toLowerCase().includes(q);
   });
@@ -161,8 +164,8 @@ function open1(id) {
       <span>Mobile</span><div>${r.contact ? esc(r.contact) + (w ? ` · <a href="${w}" target="_blank" rel="noopener">WhatsApp</a> · <a href="tel:${esc(r.contact)}">Call</a>` : '') : '—'}</div>
       <span>App</span><div>${esc(r.app)} v${esc(r.version)}<div class="mut">${esc(r.pkg)}</div></div>
       <span>Business type</span><div>${esc(r.type || '—')}</div>
-      <span>Phone</span><div>${esc(r.device)} · Android ${esc(r.android)}</div>
-      <span>Bot</span><div>${r.botOn ? 'ON' : 'OFF'} · ${r.listener ? 'notification access ✓' : 'no notification access ✗'} · auto-photos ${r.autosend ? '✓' : '✗'}</div>
+      <span>${r.platform === 'pc' ? 'Computer' : 'Phone'}</span><div>${esc(r.device)}${r.android ? ' · Android ' + esc(r.android) : ''}</div>
+      <span>Bot</span><div>${r.botOn ? 'ON' : 'OFF'} · ${r.platform === 'pc' ? (r.listener ? 'WhatsApp linked ✓' : 'WhatsApp not linked ✗') : (r.listener ? 'notification access ✓' : 'no notification access ✗') + ' · auto-photos ' + (r.autosend ? '✓' : '✗')}</div>
       <span>AI</span><div>${esc(r.ai)}</div>
       <span>Products</span><div>${r.products || 0}</div>
       <span>All time</span><div>${r.msgsTotal || 0} messages · ${r.repliesTotal || 0} replies · ${r.chats || 0} chats · ${r.orders || 0} orders</div>
